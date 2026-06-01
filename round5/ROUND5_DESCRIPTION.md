@@ -86,7 +86,74 @@ Three compounding failures:
 **3. Z-score without cointegration is curve fitting.** Constructing a Z-score spread between two assets assumes the spread is stationary. That assumption needs to be tested — Engle-Granger, Johansen, or at minimum an ADF test on the spread series. None of this was done. The strategy was built on an assumption that was never verified.
 
 ---
+## Production Post-Mortem: What the Code Got Wrong
 
+The forensic diagnosis above covers the research process failures. This section covers
+the execution-layer failures — problems embedded in the deployed strategy itself,
+independent of whether the underlying signals were valid.
+
+**1. Asset Collision Across Baskets**
+
+The same asset appeared in multiple baskets simultaneously. `asset_targets` accumulated
+position requests from every basket, meaning a single asset could receive conflicting or
+amplifying signals from several strategies at once. When multiple baskets agreed on
+direction — which happened often, given overlapping asset universes — gross exposure
+spiked well beyond what any single basket's position limit implied. The per-asset LIMIT
+clip was the only guardrail, and it was too coarse to prevent directional crowding.
+
+What was needed: explicit asset-level tracking of which baskets held a position, with
+hard limits on how many concurrent baskets could touch the same asset.
+
+**2. Static Mean and Sigma (In-Sample Lock-In)**
+
+Every basket's mean and sigma were hardcoded from in-sample estimation and never updated
+during live trading. As the spread distribution shifted — which it does continuously in
+a tick-level environment — the z-score calculation drifted away from the true
+distributional center. Entry and exit thresholds that looked calibrated in-sample
+became increasingly arbitrary out-of-sample.
+
+What was needed: a rolling estimator or Kalman filter to track the spread mean in real
+time, treating it as a latent variable rather than a fixed constant.
+
+**3. Reversion Speed Ignored**
+
+All baskets shared the same position limit of 10, regardless of how quickly their
+spreads mean-reverted. A basket with a half-life of 500 ticks held positions just as
+large and just as long as one with a half-life of 50 ticks — but with far more capital
+tied up and far more exposure to directional drift in the interim. Slow-reverting
+baskets accumulated positions to their limits and then sat there, not reverting, while
+the market moved against them.
+
+What was needed: half-life estimation per basket, with position limits scaled inversely
+to half-life. Baskets with half-lives beyond a threshold should have been excluded
+entirely — low frequency, high accuracy over low accuracy, high frequency.
+
+**4. No Stop-Loss on Cointegration Breakdown**
+
+The strategy had a `STOP_Z = 3.0` trigger, but this only fired when the z-score itself
+was extreme. It did not detect cointegration breakdown — the case where the spread
+permanently dislocates rather than mean-reverting. Several cross-sector pairs
+(e.g., PANEL ↔ ROBOT, PEBBLES ↔ OXYGEN_SHAKE) lacked any fundamental economic
+linkage, making them structurally vulnerable to regime breaks. When those breaks
+occurred, the strategy held both legs, expecting reversion that never came, and took
+losses on both sides simultaneously.
+
+What was needed: periodic ADF re-testing on live spread data, with automatic position
+liquidation if the spread's stationarity could no longer be confirmed.
+
+**5. Inter-Basket Correlation Ignored**
+
+Baskets were designed and validated independently, but they shared overlapping assets
+and often responded to the same underlying factors. In practice, a broad market move
+caused many baskets to trigger simultaneously in the same direction — creating
+unintended directional exposure at the portfolio level that no individual basket's
+position limit could contain. The strategy had no mechanism to measure or cap aggregate
+factor exposure across baskets.
+
+What was needed: a portfolio-level exposure check before order submission — measuring
+net long/short by sector and by common factor, and scaling down or blocking new entries
+when aggregate exposure exceeded a neutral threshold.
+---
 ## What This Round Changed
 
 The Round 5 failure reoriented the research philosophy more than any other round.
