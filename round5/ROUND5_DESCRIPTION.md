@@ -153,6 +153,7 @@ factor exposure across baskets.
 What was needed: a portfolio-level exposure check before order submission — measuring
 net long/short by sector and by common factor, and scaling down or blocking new entries
 when aggregate exposure exceeded a neutral threshold.
+
 ---
 ## What This Round Changed
 
