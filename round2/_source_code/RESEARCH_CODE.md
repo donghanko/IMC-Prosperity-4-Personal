@@ -1,10 +1,54 @@
-# round2_analysis.md
+# Round 2 · Research notebook
 
----
+[All rounds](../../README.md) · [Round 2 write-up](../ROUND2_DESCRIPTION.md) · [CSV data](../_source_data/) · [Notebook](research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round2/_source_code/research_code.ipynb)
 
-# Round 2: PEPPER & OSMIUM ??Continued Analysis with MAF Context
+Expand a cell to read its Python or saved output. Static charts appear inline. Open the notebook for interactive Plotly figures.
 
-> **Context:** Same two assets as Round 1, but now with 25% additional quote access granted via the MAF bid.  
+<details><summary>Jump to a section</summary>
+
+- [Asset Price Visualization](#part-6)
+- [Trade Data — Distribution & Spread](#part-11)
+- [Interval-Level Price Analysis](#part-15)
+- [OBI Signal Testing](#part-23)
+- [Beta Distribution — Bid Density & CDF](#part-31)
+- [Expected Profit Curve](#part-34)
+- [Marginal Cost Analysis](#part-39)
+- [A×B Optimization (Research × Scale)](#part-48)
+- [Beta Distribution Modeling for Speed](#part-51)
+- [Grid Search & Final Allocation](#part-53)
+
+</details>
+
+<details><summary>Cell 01 · Python · 20 lines</summary>
+
+```python
+# ── Colab Setup (Auto-generated)
+import os, sys
+
+try:
+    import google.colab
+    IN_COLAB = True
+except ImportError:
+    IN_COLAB = False
+
+if IN_COLAB:
+    import subprocess
+    # Clone repo to access _source_data/round2
+    subprocess.run(
+        ["git", "clone", "--depth=1",
+         "https://github.com/donghanko/IMC-Prosperity-4-Personal.git",
+         "/content/repo"],
+        check=True
+    )
+    os.chdir("/content/repo/round2/_source_code")
+    print(f"[Colab] Working directory: {os.getcwd()}")
+```
+
+</details>
+
+## Round 2: PEPPER & OSMIUM — Continued Analysis with MAF Context
+
+> **Context:** Same two assets as Round 1, but now with 25% additional quote access granted via the MAF bid.<br>
 > **Goal:** Re-examine OBI predictive power and spread dynamics under expanded access conditions.
 
 ## Overview
@@ -16,31 +60,31 @@ This notebook extends the Round 1 price/trade analysis to the Round 2 dataset. K
 
 > **Note:** MAF auction modeling and resource allocation optimization are in `bid_estimation.ipynb` and `Manual_Analysis.ipynb`.
 
-
 ## Data Visualization
 
 ### Asset price visualization
 
----
+<a name="part-6"></a>
+
 ## Section 1: Asset Price Visualization
 
 Load all three days of Round 2 price data. Plot mid-price time series for PEPPER and OSMIUM.
 
-
+<details><summary>Cell 07 · Python · 90 lines</summary>
 
 ```python
 import pandas as pd
 import matplotlib.pyplot as plt
 import os
-import re 
+import re
 import glob
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import warnings
 warnings.filterwarnings('ignore')
-#1. Data loading setup 
-price_files = sorted(glob.glob('prices_round_2_day*.csv'))
-trade_files = sorted(glob.glob('trades_round_2_day*.csv'))
+#1. Data loading setup
+price_files = sorted(glob.glob('../_source_data/prices_round_2_day*.csv'))
+trade_files = sorted(glob.glob('../_source_data/trades_round_2_day*.csv'))
 
 def extract_day(filename):
     match = re.search(r'day_(-?\d+)', filename)
@@ -73,7 +117,7 @@ ROUND1_PROUNDCT = ["KELP","RAINFOREST_RESIN","SQUID_INK"]
 prices_filtered = prices[~prices['product'].isin(ROUND1_PROUNDCT)]
 trades_filtered = trades[~trades['symbol'].isin(ROUND1_PROUNDCT)]
 
-#2. Visualize per asset 
+#2. Visualize per asset
 
 assets = set(prices_filtered['product'])
 
@@ -83,11 +127,11 @@ for asset in assets:
     asset_trades.rename(columns={'price':'trade_price'}, inplace=True)
 
     combined = pd.merge(asset_prices, asset_trades, on = 'global_timestamp', how='left')
-    
+
     combined = combined.groupby('global_timestamp').last().reset_index()
-    
+
     combined['trade_price'] = combined['trade_price'].ffill()
-    combined['mid_price'] = combined['mid_price'].ffill()  
+    combined['mid_price'] = combined['mid_price'].ffill()
 
     fig = go.Figure()
 
@@ -119,30 +163,31 @@ for asset in assets:
     )
 
     fig.show()
-
-
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 7 of the notebook](research_code.ipynb).*
 
-
+*Interactive Plotly output in [cell 7 of the notebook](research_code.ipynb).*
 
 ### Visualization after dropping missing values
 
+<details><summary>Cell 09 · Python · 101 lines</summary>
 
 ```python
 import pandas as pd
 import matplotlib.pyplot as plt
 import os
-import re 
+import re
 import glob
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import warnings
 warnings.filterwarnings('ignore')
-#1. Data loading setup 
-price_files = sorted(glob.glob('prices_round_2_day*.csv'))
-trade_files = sorted(glob.glob('trades_round_2_day*.csv'))
+#1. Data loading setup
+price_files = sorted(glob.glob('../_source_data/prices_round_2_day*.csv'))
+trade_files = sorted(glob.glob('../_source_data/trades_round_2_day*.csv'))
 
 def extract_day(filename):
     match = re.search(r'day_(-?\d+)', filename)
@@ -175,17 +220,17 @@ ROUND1_PROUNDCT = ["KELP","RAINFOREST_RESIN","SQUID_INK"]
 prices_filtered = prices[~prices['product'].isin(ROUND1_PROUNDCT)]
 trades_filtered = trades[~trades['symbol'].isin(ROUND1_PROUNDCT)]
 
-#2. Visualize per asset 
+#2. Visualize per asset
 
 assets = set(prices_filtered['product'])
 
 def calculate_mid_price(df, level)-> pd.DataFrame:
     bid = df[f'bid_price_{level}']
     ask = df[f'ask_price_{level}']
-    
-   
+
+
     df['mid_price'] = ((bid + ask) / 2).fillna(bid).fillna(ask)
-    
+
     return df
 
 for asset in assets:
@@ -193,14 +238,14 @@ for asset in assets:
     asset_trades = trades_filtered[trades_filtered['symbol'] == asset]
     asset_trades.rename(columns={'price':'trade_price'}, inplace=True)
     asset_prices= calculate_mid_price(asset_prices, 1)
-    
-    
+
+
     combined = pd.merge(asset_prices, asset_trades, on = 'global_timestamp', how='left')
-    
+
     combined = combined.groupby('global_timestamp').last().reset_index()
-    
+
     combined['trade_price'] = combined['trade_price'].ffill()
-    combined['mid_price'] = combined['mid_price'].ffill()  
+    combined['mid_price'] = combined['mid_price'].ffill()
 
     fig = go.Figure()
 
@@ -232,14 +277,15 @@ for asset in assets:
     )
 
     fig.show()
-
-
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 9 of the notebook](research_code.ipynb).*
 
+*Interactive Plotly output in [cell 9 of the notebook](research_code.ipynb).*
 
-
+<details><summary>Cell 10 · Python · 64 lines</summary>
 
 ```python
 def get_fair_value(asset, t):
@@ -254,11 +300,11 @@ for asset in assets:
     # Extract asset trade data and remove zero-price entries
     asset_trades = trades[trades['symbol'] == asset].copy()
     asset_trades = asset_trades[asset_trades['price'] > 0] # Remove zero-price fills (likely spurious)
-    
-    # [Fair value & deviation] ??use t at actual trade timestamp
+
+    # [Fair value & deviation] — use t at actual trade timestamp
     asset_trades['fair_value'] = asset_trades['global_timestamp'].apply(lambda t: get_fair_value(asset, t))
     asset_trades['deviation'] = asset_trades['price'] - asset_trades['fair_value']
-    
+
     # Reference: mid-price deviation (faint background line)
     asset_prices = prices[prices['product'] == asset].copy()
     asset_prices = asset_prices[asset_prices['mid_price'] > 0]
@@ -308,16 +354,19 @@ for asset in assets:
     fig.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 10 of the notebook](research_code.ipynb).*
 
+*Interactive Plotly output in [cell 10 of the notebook](research_code.ipynb).*
 
+<a name="part-11"></a>
 
----
-## Section 2: Trade Data ??Distribution & Spread
+## Section 2: Trade Data — Distribution & Spread
 
 Visualize trade price distributions (histogram, distribution factory). Spread time series per day.
 
-
+<details><summary>Cell 12 · Python · 65 lines</summary>
 
 ```python
 import pandas as pd
@@ -325,7 +374,7 @@ import glob
 import plotly.graph_objects as go
 
 # 1. Load data
-price_files = sorted(glob.glob('prices_round_2_day_*.csv'))
+price_files = sorted(glob.glob('../_source_data/prices_round_2_day_*.csv'))
 
 all_prices = []
 for f in price_files:
@@ -347,7 +396,7 @@ for col in ['bid_price_1', 'ask_price_1', 'mid_price']:
 # 3. Visualization
 fig = go.Figure()
 
-# Ask Price L1 (offer side ??typically above mid)
+# Ask Price L1 (offer side — typically above mid)
 fig.add_trace(go.Scatter(
     x=osmium_data['global_timestamp'],
     y=osmium_data['ask_price_1'],
@@ -365,7 +414,7 @@ fig.add_trace(go.Scatter(
     line=dict(color='rgba(255, 255, 255, 0.9)', width=1.5)
 ))
 
-# Bid Price L1 (bid side ??typically below mid)
+# Bid Price L1 (bid side — typically below mid)
 fig.add_trace(go.Scatter(
     x=osmium_data['global_timestamp'],
     y=osmium_data['bid_price_1'],
@@ -381,15 +430,17 @@ fig.update_layout(
     template='plotly_dark',
     hovermode='x unified',
     # Add slider for zooming into specific intervals
-    xaxis=dict(rangeslider=dict(visible=True)) 
+    xaxis=dict(rangeslider=dict(visible=True))
 )
 
 fig.show()
-
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 12 of the notebook](research_code.ipynb).*
 
+<details><summary>Cell 13 · Python · 54 lines</summary>
 
 ```python
 import pandas as pd
@@ -399,7 +450,7 @@ import plotly.figure_factory as ff
 import plotly.graph_objects as go
 
 # 1. Load data
-trade_files = sorted(glob.glob('trades_round_2_day_*.csv'))
+trade_files = sorted(glob.glob('../_source_data/trades_round_2_day_*.csv'))
 
 all_trades = []
 for f in trade_files:
@@ -422,9 +473,9 @@ hist_data = [osmium_trades['deviation'].tolist()]
 group_labels = ['Trade Deviation (Price - 10000)']
 
 fig = ff.create_distplot(
-    hist_data, 
-    group_labels, 
-    bin_size=1, # OSMIUM prices are integer-valued ??bin size = 1
+    hist_data,
+    group_labels,
+    bin_size=1, # OSMIUM prices are integer-valued — bin size = 1
     show_hist=True,
     show_rug=False,
     colors=['#00FF7F']
@@ -446,11 +497,13 @@ fig.add_shape(
 )
 
 fig.show()
-
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 13 of the notebook](research_code.ipynb).*
 
+<details><summary>Cell 14 · Python · 72 lines</summary>
 
 ```python
 import pandas as pd
@@ -460,7 +513,7 @@ import plotly.figure_factory as ff
 import re
 
 # 1. Load and preprocess data
-trade_files = sorted(glob.glob('trades_round_2_day_*.csv'))
+trade_files = sorted(glob.glob('../_source_data/trades_round_2_day_*.csv'))
 
 def extract_day(filename):
     match = re.search(r'day_(-?\d+)', filename)
@@ -477,7 +530,7 @@ trades = pd.concat(all_trades_list)
 # 2. Filter PEPPER data and build continuous timestamp
 product = "INTARIAN_PEPPER_ROOT"
 # Compute continuous t (global timestamp) relative to start of dataset (typically day -2)
-day_min = trades['day'].min() 
+day_min = trades['day'].min()
 trades['global_ts'] = (trades['day'] - day_min) * 1000000 + trades['timestamp']
 
 pepper_trades = trades[trades['symbol'] == product].copy()
@@ -495,13 +548,13 @@ sell_trades = pepper_trades[pepper_trades['deviation'] < 0]['deviation'].tolist(
 if len(buy_trades) > 0 and len(sell_trades) > 0:
     hist_data = [buy_trades, sell_trades]
     group_labels = ['Pepper Taker Buy (Price > Fair)', 'Pepper Taker Sell (Price < Fair)']
-    colors = ['#FF4136', '#0074D9'] 
+    colors = ['#FF4136', '#0074D9']
 
     # Fixed typo: create_distplot
     fig = ff.create_distplot(
-        hist_data, 
-        group_labels, 
-        bin_size=1, 
+        hist_data,
+        group_labels,
+        bin_size=1,
         show_hist=True,
         show_rug=False,
         colors=colors
@@ -525,19 +578,26 @@ if len(buy_trades) > 0 and len(sell_trades) > 0:
     fig.show()
 else:
     print("Insufficient buy/sell trade data to analyze.")
-
 ```
 
-    분석??충분??매수/매도 거래 ?�이?��? ?�습?�다.
-    
+</details>
 
----
+<details><summary>Cell 14 · Output</summary>
+
+```text
+분석할 충분한 매수/매도 거래 데이터가 없습니다.
+```
+
+</details>
+
+<a name="part-15"></a>
+
 ## Section 3: Interval-Level Price Analysis
 
-Segment each day into equal-width time intervals. Plot mid-price and trade overlay per interval.  
+Segment each day into equal-width time intervals. Plot mid-price and trade overlay per interval.<br>
 Purpose: identify intraday structure and whether the trend / mean-reversion regime holds across Round 2.
 
-
+<details><summary>Cell 16 · Python · 62 lines</summary>
 
 ```python
 import pandas as pd
@@ -547,7 +607,7 @@ import glob
 
 # 1. Load and filter PEPPER data
 def load_pepper_data():
-    files = sorted(glob.glob('prices_round_2_day_*.csv'))
+    files = sorted(glob.glob('../_source_data/prices_round_2_day_*.csv'))
     df = pd.concat([pd.read_csv(f, sep=';') for f in files])
     # Filter PEPPER ROOT data and sort by timestamp
     pepper = df[df['product'] == 'INTARIAN_PEPPER_ROOT'].copy()
@@ -558,14 +618,14 @@ df = load_pepper_data()
 
 # 2. Compute 'intent' and 'atmosphere' signals
 # Micro-price: size-weighted mid price capturing order book 'intent'
-df['micro_price'] = (df['bid_price_1'] * df['ask_volume_1'] + 
+df['micro_price'] = (df['bid_price_1'] * df['ask_volume_1'] +
                      df['ask_price_1'] * df['bid_volume_1']) / \
                     (df['bid_volume_1'] + df['ask_volume_1'])
 
 # OBI (Order Book Imbalance): (bid_size - ask_size) / (bid_size + ask_size), range [-1, 1]
 df['obi'] = (df['bid_volume_1'] - df['ask_volume_1']) / (df['bid_volume_1'] + df['ask_volume_1'])
 
-# Exponential moving average for 'atmosphere' ??slow-moving trend
+# Exponential moving average for 'atmosphere' — slow-moving trend
 df['obi_ema'] = df['obi'].ewm(span=100).mean()
 df['intent_drift'] = (df['micro_price'] - df['mid_price']).rolling(50).mean()
 
@@ -600,17 +660,15 @@ ax3.grid(True, alpha=0.2)
 plt.tight_layout()
 plt.show()
 
-# Note: if Chart 3 (purple) diverges from zero while price (Chart 1) stays flat, 
+# Note: if Chart 3 (purple) diverges from zero while price (Chart 1) stays flat,
 # a price move in that direction may be imminent.
-
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_13_0.png)
-    
+![Figure 1 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_13_0.png)
 
-
+<details><summary>Cell 17 · Python · 47 lines</summary>
 
 ```python
 import pandas as pd
@@ -618,34 +676,34 @@ import matplotlib.pyplot as plt
 
 def plot_pepper_in_intervals(day=0, num_intervals=10):
     # 1. Load data for specified day (default: Day 0)
-    filename = f'prices_round_2_day_{day}.csv'
+    filename = f'../_source_data/prices_round_2_day_{day}.csv'
     try:
         df = pd.read_csv(filename, sep=';')
         pepper = df[(df['product'] == 'INTARIAN_PEPPER_ROOT') & (df['mid_price'] > 0)].copy()
-        
+
         # Compute micro-price (for detailed analysis)
-        pepper['micro_price'] = (pepper['bid_price_1'] * pepper['ask_volume_1'] + 
+        pepper['micro_price'] = (pepper['bid_price_1'] * pepper['ask_volume_1'] +
                                 pepper['ask_price_1'] * pepper['bid_volume_1']) / \
                                 (pepper['bid_volume_1'] + pepper['ask_volume_1'])
 
         # 2. Divide into time intervals
         interval_len = 1000000 // num_intervals
-        
+
         # Create 10 subplot panels
         fig, axes = plt.subplots(num_intervals, 1, figsize=(15, 4 * num_intervals))
-        
+
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             # Filter data for this interval
             subset = pepper[(pepper['timestamp'] >= start_ts) & (pepper['timestamp'] < end_ts)]
-            
+
             if not subset.empty:
                 # Visualize mid-price and micro-price (intent)
                 axes[i].plot(subset['timestamp'], subset['mid_price'], label='Mid Price', color='#7f8c8d', alpha=0.6)
                 axes[i].plot(subset['timestamp'], subset['micro_price'], label='Micro Price', color='#e67e22', alpha=0.8)
-                
+
                 axes[i].set_title(f'Day {day} - Interval {i+1} ({start_ts} to {end_ts})', fontsize=12, fontweight='bold')
                 axes[i].legend(loc='upper left')
                 axes[i].grid(True, alpha=0.2)
@@ -660,43 +718,41 @@ def plot_pepper_in_intervals(day=0, num_intervals=10):
 
 # Run: detailed Day 0 analysis in 10 intervals
 plot_pepper_in_intervals(day=0)
-
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_14_0.png)
-    
+![Figure 2 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_14_0.png)
 
-
+<details><summary>Cell 18 · Python · 75 lines</summary>
 
 ```python
 import pandas as pd
 import matplotlib.pyplot as plt
 
 def plot_pepper_trade_types(day=0, num_intervals=50):
-    price_file = f'prices_round_2_day_{day}.csv'
-    trade_file = f'trades_round_2_day_{day}.csv'
-    
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
+    trade_file = f'../_source_data/trades_round_2_day_{day}.csv'
+
     try:
         # 1. Load data and filter (ignore zero values)
         prices = pd.read_csv(price_file, sep=';')
         trades = pd.read_csv(trade_file, sep=';')
-        
+
         # Extract PEPPER and remove zero-price rows
         p_pepper = prices[(prices['product'] == 'INTARIAN_PEPPER_ROOT') & (prices['mid_price'] > 0)].copy()
         t_pepper = trades[(trades['symbol'] == 'INTARIAN_PEPPER_ROOT') & (trades['price'] > 0)].copy()
-        
+
         # 2. Merge asof to classify fill side (buy vs. sell)
         # Need the prevailing bid/ask at each fill timestamp to classify direction.
         p_pepper = p_pepper.sort_values('timestamp')
         t_pepper = t_pepper.sort_values('timestamp')
-        
-        combined_trades = pd.merge_asof(t_pepper, 
-                                        p_pepper[['timestamp', 'bid_price_1', 'ask_price_1']], 
+
+        combined_trades = pd.merge_asof(t_pepper,
+                                        p_pepper[['timestamp', 'bid_price_1', 'ask_price_1']],
                                         on='timestamp')
-        
-        # Classify fill: near ask ??Buy (red); near bid ??Sell (blue)
+
+        # Classify fill: near ask → Buy (red); near bid → Sell (blue)
         def classify_trade(row):
             if row['price'] >= row['ask_price_1']: return 'red'  # Buy
             if row['price'] <= row['bid_price_1']: return 'blue' # Sell
@@ -710,29 +766,29 @@ def plot_pepper_trade_types(day=0, num_intervals=50):
         # 3. Interval visualization
         interval_len = 1000000 // num_intervals
         fig, axes = plt.subplots(num_intervals, 1, figsize=(15, 4 * num_intervals))
-        
+
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             p_sub = p_pepper[(p_pepper['timestamp'] >= start_ts) & (p_pepper['timestamp'] < end_ts)]
             t_sub = combined_trades[(combined_trades['timestamp'] >= start_ts) & (combined_trades['timestamp'] < end_ts)]
-            
+
             if not p_sub.empty:
                 # Bid/ask quote lines
                 axes[i].step(p_sub['timestamp'], p_sub['ask_price_1'], color='#e74c3c', alpha=0.6, where='post')
                 axes[i].step(p_sub['timestamp'], p_sub['bid_price_1'], color='#2ecc71', alpha=0.6, where='post')
-                
+
                 # Fill markers (buy/sell classified)
                 if not t_sub.empty:
                     # Buy fills (red)
                     buys = t_sub[t_sub['color'] == 'red']
                     axes[i].scatter(buys['timestamp'], buys['price'], s=30, color='red', marker='^', label='Buy Trade', zorder=5)
-                    
+
                     # Sell fills (blue)
                     sells = t_sub[t_sub['color'] == 'blue']
                     axes[i].scatter(sells['timestamp'], sells['price'], s=30, color='blue', marker='v', label='Sell Trade', zorder=5)
-                
+
                 axes[i].set_title(f'[{i+1}] {start_ts} ~ {end_ts}', fontsize=10, loc='left')
                 axes[i].grid(True, alpha=0.1)
             else:
@@ -746,21 +802,22 @@ def plot_pepper_trade_types(day=0, num_intervals=50):
 
 # Run
 plot_pepper_trade_types(day=0)
-
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_15_0.png)
-    
+![Figure 3 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_15_0.png)
 
-
+<details><summary>Cell 19 · Python · 2 lines</summary>
 
 ```python
 idx1 = "INTARIAN_PEPPER_ROOT"
 idx2  = "ASH_COATED_OSMIUM"
 ```
 
+</details>
+
+<details><summary>Cell 20 · Python · 47 lines</summary>
 
 ```python
 import pandas as pd
@@ -768,34 +825,34 @@ import matplotlib.pyplot as plt
 
 def plot_pepper_in_intervals(day=0, num_intervals=10):
     # 1. Load data for specified day (default: Day 0)
-    filename = f'prices_round_2_day_{day}.csv'
+    filename = f'../_source_data/prices_round_2_day_{day}.csv'
     try:
         df = pd.read_csv(filename, sep=';')
         pepper = df[(df['product'] == idx2) & (df['mid_price'] > 0)].copy()
-        
+
         # Compute micro-price (for detailed analysis)
-        pepper['micro_price'] = (pepper['bid_price_1'] * pepper['ask_volume_1'] + 
+        pepper['micro_price'] = (pepper['bid_price_1'] * pepper['ask_volume_1'] +
                                 pepper['ask_price_1'] * pepper['bid_volume_1']) / \
                                 (pepper['bid_volume_1'] + pepper['ask_volume_1'])
 
         # 2. Divide into time intervals
         interval_len = 1000000 // num_intervals
-        
+
         # Create 10 subplot panels
         fig, axes = plt.subplots(num_intervals, 1, figsize=(15, 4 * num_intervals))
-        
+
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             # Filter data for this interval
             subset = pepper[(pepper['timestamp'] >= start_ts) & (pepper['timestamp'] < end_ts)]
-            
+
             if not subset.empty:
                 # Visualize mid-price and micro-price (intent)
                 axes[i].plot(subset['timestamp'], subset['mid_price'], label='Mid Price', color='#7f8c8d', alpha=0.6)
                 axes[i].plot(subset['timestamp'], subset['micro_price'], label='Micro Price', color='#e67e22', alpha=0.8)
-                
+
                 axes[i].set_title(f'Day {day} - Interval {i+1} ({start_ts} to {end_ts})', fontsize=12, fontweight='bold')
                 axes[i].legend(loc='upper left')
                 axes[i].grid(True, alpha=0.2)
@@ -810,15 +867,13 @@ def plot_pepper_in_intervals(day=0, num_intervals=10):
 
 # Run: detailed Day 0 analysis in 10 intervals
 plot_pepper_in_intervals(day=0)
-
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_17_0.png)
-    
+![Figure 4 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_17_0.png)
 
-
+<details><summary>Cell 21 · Python · 101 lines</summary>
 
 ```python
 import pandas as pd
@@ -826,18 +881,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 def plot_pepper_fix_scale(day=0, num_intervals=30):
-    price_file = f'prices_round_2_day_{day}.csv'
-    trade_file = f'trades_round_2_day_{day}.csv'
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
+    trade_file = f'../_source_data/trades_round_2_day_{day}.csv'
     idx2 = 'ASH_COATED_OSMIUM'
-    
+
     try:
         prices = pd.read_csv(price_file, sep=';')
         trades = pd.read_csv(trade_file, sep=';')
-        
+
         # Remove zero values (prevents chart spikes at 0)
         p_pepper = prices[(prices['product'] == idx2) & (prices['mid_price'] > 0)].copy()
         t_pepper = trades[(trades['symbol'] == idx2) & (trades['price'] > 0)].copy()
-        
+
         p_pepper = p_pepper.sort_values('timestamp')
         t_pepper = t_pepper.sort_values('timestamp')
 
@@ -850,7 +905,7 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
         # 2. Classify trade direction
         p_pepper_merge = p_pepper[['timestamp', 'bid_price_1', 'ask_price_1', 'imbalance', 'mid_price']].copy()
         combined_trades = pd.merge_asof(t_pepper, p_pepper_merge, on='timestamp', direction='backward')
-        
+
         def classify_trade(row):
             if pd.isna(row['ask_price_1']): return 'gray'
             if row['price'] >= row['ask_price_1']: return 'red'
@@ -859,19 +914,19 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
         combined_trades['color'] = combined_trades.apply(classify_trade, axis=1)
 
         # 3. Layout
-        fig, axes = plt.subplots(num_intervals * 2, 1, 
-                                 figsize=(15, 6 * num_intervals), 
+        fig, axes = plt.subplots(num_intervals * 2, 1,
+                                 figsize=(15, 6 * num_intervals),
                                  gridspec_kw={'height_ratios': [3, 1] * num_intervals})
-        
+
         interval_len = 1000000 // num_intervals
 
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             p_sub = p_pepper[(p_pepper['timestamp'] >= start_ts) & (p_pepper['timestamp'] < end_ts)]
             t_sub = combined_trades[(combined_trades['timestamp'] >= start_ts) & (combined_trades['timestamp'] < end_ts)]
-            
+
             p_idx = i * 2
             i_idx = i * 2 + 1
 
@@ -880,11 +935,11 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
                 axes[p_idx].step(p_sub['timestamp'], p_sub['ask_price_1'], color='#e74c3c', alpha=0.6, where='post', label='Ask')
                 axes[p_idx].step(p_sub['timestamp'], p_sub['bid_price_1'], color="#25ca6a", alpha=0.6, where='post', label='Bid')
                 axes[p_idx].step(p_sub['timestamp'], p_sub['mid_price'], color="#3498db", alpha=0.8, where='post', label='Mid')
-                
+
                 # 10,000 reference line
                 axes[p_idx].axhline(y=10000, color='red', linestyle='--', linewidth=1, alpha=0.4)
-                
-                # �?Auto-optimize Y-axis range (± 15 around interval mid price)
+
+                # ⭐ Auto-optimize Y-axis range (± 15 around interval mid price)
                 curr_mid = p_sub['mid_price'].median()
                 axes[p_idx].set_ylim(curr_mid - 15, curr_mid + 15) # Fix Y-axis to interval price range
 
@@ -893,17 +948,17 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
                     axes[p_idx].scatter(buys['timestamp'], buys['price'], s=40, color='red', marker='^', edgecolors='black', zorder=5)
                     sells = t_sub[t_sub['color'] == 'blue']
                     axes[p_idx].scatter(sells['timestamp'], sells['price'], s=40, color='blue', marker='v', edgecolors='black', zorder=5)
-                
+
                 axes[p_idx].set_title(f'[{i+1}] {start_ts} ~ {end_ts}', fontsize=12, loc='left', fontweight='bold')
                 axes[p_idx].grid(True, alpha=0.2)
 
                 # --- Bottom: OBI chart ---
-                axes[i_idx].fill_between(p_sub['timestamp'], p_sub['imbalance'], 0, 
+                axes[i_idx].fill_between(p_sub['timestamp'], p_sub['imbalance'], 0,
                                         where=(p_sub['imbalance'] >= 0), color='gray', alpha=0.3)
-                axes[i_idx].fill_between(p_sub['timestamp'], p_sub['imbalance'], 0, 
+                axes[i_idx].fill_between(p_sub['timestamp'], p_sub['imbalance'], 0,
                                         where=(p_sub['imbalance'] < 0), color='blue', alpha=0.15)
                 axes[i_idx].plot(p_sub['timestamp'], p_sub['imbalance'], color='black', linewidth=0.5, alpha=0.5)
-                
+
                 if not t_sub.empty:
                     axes[i_idx].scatter(t_sub['timestamp'], t_sub['imbalance'], color='black', s=20, marker='o', zorder=10)
 
@@ -917,66 +972,65 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
 
         plt.tight_layout()
         plt.show()
-        
+
     except Exception as e:
         print(f"Error: {e}")
 
 plot_pepper_fix_scale(day=0)
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_18_0.png)
-    
+![Figure 5 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_18_0.png)
 
-
+<details><summary>Cell 22 · Python · 96 lines</summary>
 
 ```python
 import pandas as pd
 import matplotlib.pyplot as plt
 
 def plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, num_intervals=10):
-    price_file = f'prices_round_2_day_{day}.csv'
-    trade_file = f'trades_round_2_day_{day}.csv'
-    
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
+    trade_file = f'../_source_data/trades_round_2_day_{day}.csv'
+
     try:
         prices = pd.read_csv(price_file, sep=';', low_memory=False)
         trades = pd.read_csv(trade_file, sep=';', low_memory=False)
-        
+
         p_sub_all = prices[(prices['product'] == product_name) & (prices['mid_price'] > 0)].copy()
         t_sub_all = trades[(trades['symbol'] == product_name) & (trades['price'] > 0)].copy()
-        
+
         # 1. Compute OBI and sort data
         p_sub_all['imbalance'] = (p_sub_all['bid_volume_1'] - p_sub_all['ask_volume_1']) / \
                                  (p_sub_all['bid_volume_1'] + p_sub_all['ask_volume_1'])
 
         p_sub_all = p_sub_all.sort_values('timestamp')
         t_sub_all = t_sub_all.sort_values('timestamp')
-        
+
         # Merge asof to get mid price and OBI at fill timestamps
-        combined_trades = pd.merge_asof(t_sub_all, 
-                                        p_sub_all[['timestamp', 'bid_price_1', 'ask_price_1', 'mid_price', 'imbalance']], 
+        combined_trades = pd.merge_asof(t_sub_all,
+                                        p_sub_all[['timestamp', 'bid_price_1', 'ask_price_1', 'mid_price', 'imbalance']],
                                         on='timestamp')
 
         combined_trades['color'] = combined_trades.apply(
-            lambda r: 'red' if r['price'] >= r['ask_price_1'] else ('blue' if r['price'] <= r['bid_price_1'] else 'gray'), 
+            lambda r: 'red' if r['price'] >= r['ask_price_1'] else ('blue' if r['price'] <= r['bid_price_1'] else 'gray'),
             axis=1
         )
 
         # 2. Visualization
         interval_len = 1000000 // num_intervals
-        fig, axes = plt.subplots(num_intervals * 2, 1, figsize=(15, 6 * num_intervals * 2), 
+        fig, axes = plt.subplots(num_intervals * 2, 1, figsize=(15, 6 * num_intervals * 2),
                                  gridspec_kw={'height_ratios': [3, 1] * num_intervals})
-        
+
         fig.patch.set_facecolor('white')
 
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             p_seg = p_sub_all[(p_sub_all['timestamp'] >= start_ts) & (p_sub_all['timestamp'] < end_ts)]
             t_seg = combined_trades[(combined_trades['timestamp'] >= start_ts) & (combined_trades['timestamp'] < end_ts)]
-            
+
             ax_price = axes[i*2]
             ax_imb = axes[i*2 + 1]
 
@@ -984,21 +1038,21 @@ def plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, nu
                 # --- Top: price chart ---
                 # Mid price: dark gray to avoid visual noise
                 ax_price.step(p_seg['timestamp'], p_seg['mid_price'], color='#555555', linewidth=1.2, where='post', alpha=0.8, label='Mid Price')
-                
+
                 # Quotes: lighter alpha to appear as background
                 ax_price.step(p_seg['timestamp'], p_seg['ask_price_1'], color='#ffaaaa', alpha=0.4, where='post')
                 ax_price.step(p_seg['timestamp'], p_seg['bid_price_1'], color='#aaffaa', alpha=0.4, where='post')
-                
+
                 if not t_seg.empty:
-                    # ??Mark mid price at fill timestamps with black dots
+                    # ★ Mark mid price at fill timestamps with black dots
                     ax_price.scatter(t_seg['timestamp'], t_seg['mid_price'], color='black', s=15, zorder=15, label='Mid at Trade')
-                    
+
                     # Fill price markers (triangles)
                     buys = t_seg[t_seg['color'] == 'red']
                     ax_price.scatter(buys['timestamp'], buys['price'], s=45, color='red', marker='^', alpha=0.7, zorder=10)
                     sells = t_seg[t_seg['color'] == 'blue']
                     ax_price.scatter(sells['timestamp'], sells['price'], s=45, color='blue', marker='v', alpha=0.7, zorder=10)
-                
+
                 ax_price.set_title(f'{product_name} Analysis [{i+1}]', fontsize=11, loc='left')
                 ax_price.grid(True, alpha=0.1)
                 ax_price.legend(loc='upper right', fontsize=8, ncol=2)
@@ -1006,7 +1060,7 @@ def plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, nu
                 # --- Bottom: OBI chart ---
                 ax_imb.step(p_seg['timestamp'], p_seg['imbalance'], color='#888888', linewidth=0.8, alpha=0.4, where='post')
                 ax_imb.fill_between(p_seg['timestamp'], p_seg['imbalance'], 0, color='#eeeeee', alpha=0.3, step='post')
-                
+
                 if not t_seg.empty:
                     # OBI markers at fill timestamps
                     ax_imb.scatter(t_seg['timestamp'], t_seg['imbalance'], color='black', s=10, zorder=12)
@@ -1016,7 +1070,7 @@ def plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, nu
                 ax_imb.axhline(y=0, color='black', linewidth=0.5, alpha=0.3)
                 ax_imb.set_ylim(-1.1, 1.1)
                 ax_imb.grid(True, alpha=0.1)
-                
+
             else:
                 ax_price.text(0.5, 0.5, 'No Data', ha='center')
 
@@ -1030,25 +1084,24 @@ def plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, nu
 plot_asset_full_analysis_refined(product_name='ASH_COATED_OSMIUM', day=0, num_intervals=10)
 ```
 
+</details>
 
-    
-![png](_analysis_img/round2_analysis_19_0.png)
-    
+![Figure 6 · Section 3: Interval-Level Price Analysis](_analysis_img/round2_analysis_19_0.png)
 
+<a name="part-23"></a>
 
----
 ## Section 4: OBI Signal Testing
 
-Order Book Imbalance (OBI) at levels 1?? is computed and tested for forward predictive power.
+Order Book Imbalance (OBI) at levels 1–3 is computed and tested for forward predictive power.
 
 **Test setup:**
 - Horizon: 1 to 20 ticks ahead
-- OBI definition: (bid_size_L1 ??ask_size_L1) / (bid_size_L1 + ask_size_L1)
+- OBI definition: (bid_size_L1 − ask_size_L1) / (bid_size_L1 + ask_size_L1)
 - Metric: Pearson correlation of OBI_t with mid-price return at t+horizon
 
 > **Finding:** OBI had weak forward predictive power (correlation < 0.05 at all horizons tested). The signal did not clear the threshold for deployment.
 
-
+<details><summary>Cell 24 · Python · 36 lines</summary>
 
 ```python
 def plot_imbalance_predictiveness(p_sub_all):
@@ -1089,6 +1142,9 @@ def plot_imbalance_predictiveness(p_sub_all):
     plt.show()
 ```
 
+</details>
+
+<details><summary>Cell 25 · Python · 192 lines</summary>
 
 ```python
 import pandas as pd
@@ -1103,7 +1159,7 @@ def debug_imbalance_signal(
         levels=3
 ):
 
-    price_file = f'prices_round_2_day_{day}.csv'
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
 
     try:
 
@@ -1125,7 +1181,7 @@ def debug_imbalance_signal(
         print("Filtered rows:", len(df))
 
         if len(df) == 0:
-            print("??No data after filtering")
+            print("❌ No data after filtering")
             return
 
         df = df.sort_values('timestamp')
@@ -1152,7 +1208,7 @@ def debug_imbalance_signal(
         print("Using ask cols:", ask_cols)
 
         if len(bid_cols) == 0:
-            print("??No volume columns found")
+            print("❌ No volume columns found")
             return
 
         df['bid_vol_total'] = df[bid_cols].sum(axis=1)
@@ -1177,7 +1233,7 @@ def debug_imbalance_signal(
         # -------------------------
 
         if horizon >= len(df):
-            print("??Horizon too large ??reducing")
+            print("⚠ Horizon too large → reducing")
             horizon = len(df) // 5
 
         df['future_mid'] = df['mid_price'].shift(-horizon)
@@ -1194,7 +1250,7 @@ def debug_imbalance_signal(
         print("Rows after dropna:", len(df))
 
         if len(df) == 0:
-            print("??No rows left after dropna")
+            print("❌ No rows left after dropna")
             return
 
         # -------------------------
@@ -1285,16 +1341,24 @@ debug_imbalance_signal(
 )
 ```
 
-    Loading file: prices_round_2_day_0.csv
-    Total rows: 20000
-    Filtered rows: 9984
-    Using bid cols: ['bid_volume_1', 'bid_volume_2', 'bid_volume_3']
-    Using ask cols: ['ask_volume_1', 'ask_volume_2', 'ask_volume_3']
-    Imbalance std: 0.3745364498120105
-    Rows after dropna: 0
-    ??No rows left after dropna
-    
+</details>
 
+<details><summary>Cell 25 · Output</summary>
+
+```text
+Loading file: prices_round_2_day_0.csv
+Total rows: 20000
+Filtered rows: 9984
+Using bid cols: ['bid_volume_1', 'bid_volume_2', 'bid_volume_3']
+Using ask cols: ['ask_volume_1', 'ask_volume_2', 'ask_volume_3']
+Imbalance std: 0.3745364498120105
+Rows after dropna: 0
+❌ No rows left after dropna
+```
+
+</details>
+
+<details><summary>Cell 26 · Python · 79 lines</summary>
 
 ```python
 import pandas as pd
@@ -1307,26 +1371,26 @@ def full_imbalance_signal_analysis(
         horizons=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], # updated default
         levels=3
 ):
-    price_file = f'prices_round_2_day_{day}.csv'
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
     print(f"--- Starting analysis: {product_name} (Day {day}) ---")
 
     try:
         prices = pd.read_csv(price_file, sep=';', low_memory=False)
     except FileNotFoundError:
-        print(f"??File not found: {price_file}")
+        print(f"❌ File not found: {price_file}")
         return
 
     # 1. Filter and sort
     df = prices[(prices['product'] == product_name) & (prices['mid_price'] > 0)].copy()
     if len(df) == 0:
-        print("??No data found for this product.")
+        print("❌ No data found for this product.")
         return
     df = df.sort_values('timestamp')
 
     # 2. Compute OBI (summed to level n)
     bid_cols = [c for c in df.columns if 'bid_volume_' in c][:levels]
     ask_cols = [c for c in df.columns if 'ask_volume_' in c][:levels]
-    
+
     df['bid_vol_total'] = df[bid_cols].sum(axis=1)
     df['ask_vol_total'] = df[ask_cols].sum(axis=1)
     denom = df['bid_vol_total'] + df['ask_vol_total']
@@ -1337,7 +1401,7 @@ def full_imbalance_signal_analysis(
     # 3. Analyze each horizon
     for horizon in horizons:
         df_h = df[['mid_price', 'imbalance']].copy() # Copy only needed columns to save memory
-        
+
         # Compute future return
         df_h['future_return'] = df_h['mid_price'].shift(-horizon) - df_h['mid_price']
         df_h = df_h.dropna(subset=['future_return', 'imbalance'])
@@ -1348,7 +1412,7 @@ def full_imbalance_signal_analysis(
         # Bin OBI into 20 equal buckets
         bins = np.linspace(-1, 1, 21)
         df_h['imb_bin'] = pd.cut(df_h['imbalance'], bins)
-        
+
         result = df_h.groupby('imb_bin', observed=True)['future_return'].agg(['mean', 'count'])
         centers = [interval.mid for interval in result.index]
 
@@ -1373,80 +1437,44 @@ if __name__ == "__main__":
     full_imbalance_signal_analysis(
         product_name='ASH_COATED_OSMIUM',
         day=0,
-        horizons=list(range(1, 11)), # 1??0 tick horizons
+        horizons=list(range(1, 11)), # 1–10 tick horizons
         levels=3
     )
 ```
 
-    --- 분석 ?�작: ASH_COATED_OSMIUM (Day 0) ---
-    
+</details>
 
+<details><summary>Cell 26 · Output</summary>
 
-    
-![png](_analysis_img/round2_analysis_23_1.png)
-    
+```text
+--- 분석 시작: ASH_COATED_OSMIUM (Day 0) ---
+```
 
+</details>
 
+![Figure 7 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_1.png)
 
-    
-![png](_analysis_img/round2_analysis_23_2.png)
-    
+![Figure 8 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_2.png)
 
+![Figure 9 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_3.png)
 
+![Figure 10 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_4.png)
 
-    
-![png](_analysis_img/round2_analysis_23_3.png)
-    
+![Figure 11 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_5.png)
 
+![Figure 12 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_6.png)
 
+![Figure 13 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_7.png)
 
-    
-![png](_analysis_img/round2_analysis_23_4.png)
-    
+![Figure 14 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_8.png)
 
+![Figure 15 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_9.png)
 
+![Figure 16 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_10.png)
 
-    
-![png](_analysis_img/round2_analysis_23_5.png)
-    
+![Figure 17 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_23_11.png)
 
-
-
-    
-![png](_analysis_img/round2_analysis_23_6.png)
-    
-
-
-
-    
-![png](_analysis_img/round2_analysis_23_7.png)
-    
-
-
-
-    
-![png](_analysis_img/round2_analysis_23_8.png)
-    
-
-
-
-    
-![png](_analysis_img/round2_analysis_23_9.png)
-    
-
-
-
-    
-![png](_analysis_img/round2_analysis_23_10.png)
-    
-
-
-
-    
-![png](_analysis_img/round2_analysis_23_11.png)
-    
-
-
+<details><summary>Cell 27 · Python · 133 lines</summary>
 
 ```python
 import pandas as pd
@@ -1455,27 +1483,27 @@ import numpy as np
 
 idx = idx2
 def plot_pepper_fix_scale(day=0, num_intervals=30):
-    price_file = f'prices_round_2_day_{day}.csv'
-    trade_file = f'trades_round_2_day_{day}.csv'
+    price_file = f'../_source_data/prices_round_2_day_{day}.csv'
+    trade_file = f'../_source_data/trades_round_2_day_{day}.csv'
     idx2 = 'ASH_COATED_OSMIUM'
-    
+
     try:
         prices = pd.read_csv(price_file, sep=';')
         trades = pd.read_csv(trade_file, sep=';')
-        
+
         p_pepper = prices[(prices['product'] == idx) & (prices['mid_price'] > 0)].copy()
         t_pepper = trades[(trades['symbol'] == idx) & (trades['price'] > 0)].copy()
-        
+
         p_pepper = p_pepper.sort_values('timestamp')
         t_pepper = t_pepper.sort_values('timestamp')
 
         # 1. Compute spread and OBI
-        def volume_level(i):            
+        def volume_level(i):
             bid_lst = ['bid_volume_1', 'bid_volume_2', 'bid_volume_3'][:i] # Fixed: was i-1, should be i to include level i
             ask_lst = ['ask_volume_1', 'ask_volume_2', 'ask_volume_3'][:i]
             return (p_pepper[bid_lst].sum(axis=1), p_pepper[ask_lst].sum(axis=1))
-            
-        b_sum, a_sum = volume_level(1) 
+
+        b_sum, a_sum = volume_level(1)
         p_pepper['spread'] = p_pepper['ask_price_1'] - p_pepper['bid_price_1']
         p_pepper['imbalance'] = (b_sum - a_sum) / (b_sum + a_sum)
 
@@ -1483,8 +1511,8 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
         # Forward/back-fill zero or NaN volume/price to avoid computation errors
         temp_p = p_pepper[['bid_price_1', 'ask_price_1', 'bid_volume_1', 'ask_volume_1']].replace(0, np.nan)
         temp_p = temp_p.ffill().bfill() # ffill then bfill to eliminate all NaNs
-        
-        p_pepper['microprice'] = (temp_p['bid_price_1'] * temp_p['bid_volume_1'] + 
+
+        p_pepper['microprice'] = (temp_p['bid_price_1'] * temp_p['bid_volume_1'] +
                                   temp_p['ask_price_1'] * temp_p['ask_volume_1']) / \
                                  (temp_p['bid_volume_1'] + temp_p['ask_volume_1'])
         # ----------------------------------
@@ -1492,7 +1520,7 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
         # 2. Classify trade data (merge asof)
         p_merge = p_pepper[['timestamp', 'bid_price_1', 'ask_price_1', 'spread', 'imbalance', 'microprice', 'mid_price']].copy()
         combined_trades = pd.merge_asof(t_pepper, p_merge, on='timestamp', direction='backward')
-        
+
         def classify_trade(row):
             if pd.isna(row['ask_price_1']): return 'gray'
             if row['price'] >= row['ask_price_1']: return 'red'
@@ -1501,19 +1529,19 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
         combined_trades['color'] = combined_trades.apply(classify_trade, axis=1)
 
         # 3. Layout
-        fig, axes = plt.subplots(num_intervals * 3, 1, 
-                                 figsize=(15, 8 * num_intervals), 
+        fig, axes = plt.subplots(num_intervals * 3, 1,
+                                 figsize=(15, 8 * num_intervals),
                                  gridspec_kw={'height_ratios': [4, 1, 1] * num_intervals})
-        
+
         interval_len = 1000000 // num_intervals
 
         for i in range(num_intervals):
             start_ts = i * interval_len
             end_ts = (i + 1) * interval_len
-            
+
             p_sub = p_pepper[(p_pepper['timestamp'] >= start_ts) & (p_pepper['timestamp'] < end_ts)]
             t_sub = combined_trades[(combined_trades['timestamp'] >= start_ts) & (combined_trades['timestamp'] < end_ts)]
-            
+
             p_idx, s_idx, i_idx = i*3, i*3+1, i*3+2
 
             if not p_sub.empty:
@@ -1522,24 +1550,24 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
                 axes[p_idx].step(p_sub['timestamp'], p_sub['bid_price_1'], color="#25ca6a", alpha=0.5, where='post')
                 m_16 = p_sub[p_sub['spread'] == 16]
                 if not m_16.empty:
-                    axes[p_idx].plot(m_16['timestamp'], m_16['microprice'], color="blue", 
+                    axes[p_idx].plot(m_16['timestamp'], m_16['microprice'], color="blue",
                                      linestyle='-', markersize=6,  label='Spread 16 MP')
-                # �?Microprice visualization fix: added '*' marker points
-                axes[p_idx].plot(p_sub['timestamp'], p_sub['microprice'], color="#3498db", alpha=0.7, 
+                # ⭐ Microprice visualization fix: added '*' marker points
+                axes[p_idx].plot(p_sub['timestamp'], p_sub['microprice'], color="#3498db", alpha=0.7,
                                   marker='*', markersize=4, label='Microprice')
                 if not t_sub.empty:
                     # t_sub is already merged via merge_asof with p_merge, so 'microprice' column is available.
-                    axes[p_idx].scatter(t_sub['timestamp'], t_sub['microprice'], 
+                    axes[p_idx].scatter(t_sub['timestamp'], t_sub['microprice'],
                                         color='black', s=20, marker='o', zorder=10, label='MP at Trade')
                 curr_mid = p_sub['mid_price'].median()
                 axes[p_idx].set_ylim(curr_mid - 15, curr_mid + 15)
-                
+
                 if not t_sub.empty:
                     buys = t_sub[t_sub['color'] == 'red']
                     sells = t_sub[t_sub['color'] == 'blue']
                     axes[p_idx].scatter(buys['timestamp'], buys['price'], s=40, color='red', marker='^', zorder=5)
                     axes[p_idx].scatter(sells['timestamp'], sells['price'], s=40, color='blue', marker='v', zorder=5)
-                
+
                 axes[p_idx].set_title(f'Interval {i+1} | {start_ts}~{end_ts}', fontsize=12, loc='left')
                 axes[p_idx].grid(True, alpha=0.1)
                 axes[p_idx].axhline(y=10000, color='red', linestyle=':', alpha=0.5)
@@ -1548,7 +1576,7 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
                 axes[s_idx].plot(p_sub['timestamp'], p_sub['spread'], color='purple', linewidth=0.8)
                 axes[s_idx].axhline(y=16, color='red', linestyle='--', alpha=0.5)
                 axes[s_idx].set_ylabel('Spread')
-                
+
                 if not t_sub.empty:
                     axes[s_idx].scatter(t_sub['timestamp'], t_sub['spread'], color='black', s=15, zorder=10)
 
@@ -1559,7 +1587,7 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
                 axes[i_idx].axhline(y=-0.6, color='blue', linestyle=':', alpha=0.5)
                 axes[i_idx].set_ylim(-1.1, 1.1)
                 axes[i_idx].set_ylabel('Imb')
-                
+
                 if not t_sub.empty:
                     axes[i_idx].scatter(t_sub['timestamp'], t_sub['imbalance'], color='black', s=15, zorder=10)
             else:
@@ -1577,39 +1605,31 @@ def plot_pepper_fix_scale(day=0, num_intervals=30):
 
         plt.tight_layout()
         plt.show()
-        
+
     except Exception as e:
         print(f"Error: {e}")
 
 plot_pepper_fix_scale(day=0)
 ```
 
-    
-    --- ASH_COATED_OSMIUM Analysis ---
-    ?�체 체결 건수: 450
-    체결 직전 ?�프?�드가 16?�었??건수: 284
-    비율: 63.11%
-    
+</details>
 
+<details><summary>Cell 27 · Output</summary>
 
-    
-![png](_analysis_img/round2_analysis_24_1.png)
-    
-
-
-
-```python
-
+```text
+--- ASH_COATED_OSMIUM Analysis ---
+전체 체결 건수: 450
+체결 직전 스프레드가 16이었던 건수: 284
+비율: 63.11%
 ```
 
+</details>
 
-# bid_estimation.md
+![Figure 18 · Section 4: OBI Signal Testing](_analysis_img/round2_analysis_24_1.png)
 
----
+## Round 2: MAF Auction Bid Optimization
 
-# Round 2: MAF Auction Bid Optimization
-
-> **Problem:** All-or-nothing auction ??bid in the top 50% of all participants to gain 25% additional quote access.  
+> **Problem:** All-or-nothing auction — bid in the top 50% of all participants to gain 25% additional quote access.<br>
 > **Access value:** ~8,000 XIRECS (estimated from gap between official backtester and full-quote-flow custom backtester).
 
 ## Overview
@@ -1620,23 +1640,23 @@ $$
 \mathbb{E}[\text{Profit}(b)] = P(\text{win} \mid b) \times (V - b)
 $$
 
-where V ??8,000 and P(win | b) = CDF of the modeled bid distribution at b.
+where V ≈ 8,000 and P(win | b) = CDF of the modeled bid distribution at b.
 
-**Bid distribution model:** Beta(α=2, β=5) on [0, 9,000]  
-- Upper bound anchored to Round 1 top performer P&L as proxy for maximum rational bid  
+**Bid distribution model:** Beta(α=2, β=5) on [0, 9,000]<br>
+- Upper bound anchored to Round 1 top performer P&L as proxy for maximum rational bid<br>
 - Right-skewed: most participants bid conservatively (loss aversion)
 
-**Optimal bid:** ~3,580 XIRECS (maximizes expected profit)  
-**Result:** Bid accepted ??market access granted.
+**Optimal bid:** ~3,580 XIRECS (maximizes expected profit)<br>
+**Result:** Bid accepted — market access granted.
 
+<a name="part-31"></a>
 
----
-## Section 1: Beta Distribution ??Bid Density & CDF
+## Section 1: Beta Distribution — Bid Density & CDF
 
-Visualize the Beta(2, 5) distribution scaled to [0, 9,000].  
+Visualize the Beta(2, 5) distribution scaled to [0, 9,000].<br>
 This represents the prior belief about where competitors' bids will land.
 
-
+<details><summary>Cell 32 · Python · 79 lines</summary>
 
 ```python
 import numpy as np
@@ -1712,7 +1732,7 @@ fig.update_layout(
     title="Scaled Beta(2,5) Distribution on [0, 9000]",
     xaxis_title="Payoff",
     yaxis_title="Density",
-    template="plotly_white",
+    template="plotly_dark",
     width=900,
     height=500
 )
@@ -1720,14 +1740,22 @@ fig.update_layout(
 fig.show()
 ```
 
-    Median: 2380.0498496609403
-    95th percentile: 5236.230683268233
-    99th percentile: 6351.176954877367
-    Percentile of 2800: 0.6035109233950711
-    
+</details>
 
+<details><summary>Cell 32 · Output</summary>
 
+```text
+Median: 2380.0498496609403
+95th percentile: 5236.230683268233
+99th percentile: 6351.176954877367
+Percentile of 2800: 0.6035109233950711
+```
 
+</details>
+
+*Interactive Plotly output in [cell 32 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 33 · Python · 80 lines</summary>
 
 ```python
 import numpy as np
@@ -1790,7 +1818,7 @@ fig.add_trace(
 fig.add_vline(
     x=best_bid,
     line_dash="dash",
-    annotation_text=f"Optimal ??{int(best_bid)}"
+    annotation_text=f"Optimal ≈ {int(best_bid)}"
 )
 
 # your bid
@@ -1812,19 +1840,27 @@ fig.update_layout(
 fig.show()
 ```
 
-    Optimal bid: 3586.466165413534
-    Expected profit at optimal: 3373.590629748157
-    
+</details>
 
+<details><summary>Cell 33 · Output</summary>
 
+```text
+Optimal bid: 3586.466165413534
+Expected profit at optimal: 3373.590629748157
+```
 
----
+</details>
+
+*Interactive Plotly output in [cell 33 of the notebook](research_code.ipynb).*
+
+<a name="part-34"></a>
+
 ## Section 2: Expected Profit Curve
 
-Compute E[Profit(b)] = CDF(b) × (V - b) across all bid levels.  
+Compute E[Profit(b)] = CDF(b) × (V - b) across all bid levels.<br>
 Find the optimal bid that maximizes expected profit.
 
-
+<details><summary>Cell 35 · Python · 9 lines</summary>
 
 ```python
 bid = 2828
@@ -1838,21 +1874,33 @@ p_enter = beta.cdf(
 print("Entry probability at 2800:", p_enter)
 ```
 
-    Entry probability at 2800: 0.610023995918379
-    
+</details>
 
+<details><summary>Cell 35 · Output</summary>
+
+```text
+Entry probability at 2800: 0.610023995918379
+```
+
+</details>
+
+<details><summary>Cell 36 · Python · 1 lines</summary>
 
 ```python
 percentile_2800
 ```
 
+</details>
 
+<details><summary>Cell 36 · Output</summary>
 
+```text
+0.6035109233950711
+```
 
-    0.6035109233950711
+</details>
 
-
-
+<details><summary>Cell 37 · Python · 11 lines</summary>
 
 ```python
 best_idx = np.argmax(expected_profit)
@@ -1868,11 +1916,19 @@ print("Max expected profit:",
       expected_profit[best_idx])
 ```
 
-    Optimal bid: 3586.466165413534
-    Entry prob at optimal: 0.7643740268424275
-    Max expected profit: 3373.590629748157
-    
+</details>
 
+<details><summary>Cell 37 · Output</summary>
+
+```text
+Optimal bid: 3586.466165413534
+Entry prob at optimal: 0.7643740268424275
+Max expected profit: 3373.590629748157
+```
+
+</details>
+
+<details><summary>Cell 38 · Python · 61 lines</summary>
 
 ```python
 import numpy as np
@@ -1938,21 +1994,29 @@ print("Absolute loss:", loss_absolute)
 print("Loss ratio:", loss_ratio)
 ```
 
-    Optimal bid: 3395.989974937343
-    Optimal expected profit: 3696.4628603421706
-    2800 expected profit: 3540.78440625
-    Absolute loss: 155.6784540921708
-    Loss ratio: 0.0421155196126494
-    
+</details>
 
----
+<details><summary>Cell 38 · Output</summary>
+
+```text
+Optimal bid: 3395.989974937343
+Optimal expected profit: 3696.4628603421706
+2800 expected profit: 3540.78440625
+Absolute loss: 155.6784540921708
+Loss ratio: 0.0421155196126494
+```
+
+</details>
+
+<a name="part-39"></a>
+
 ## Section 3: Marginal Cost Analysis
 
-At each bid level, compute the cost per 1% additional win probability.  
-The inflection point ??where marginal cost accelerates ??marks the efficient frontier.  
+At each bid level, compute the cost per 1% additional win probability.<br>
+The inflection point — where marginal cost accelerates — marks the efficient frontier.<br>
 This validates that the ~3,580 optimal bid sits just below where overbidding becomes inefficient.
 
-
+<details><summary>Cell 40 · Python · 35 lines</summary>
 
 ```python
 import plotly.graph_objects as go
@@ -1992,8 +2056,11 @@ fig.update_layout(
 fig.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 40 of the notebook](research_code.ipynb).*
 
+<details><summary>Cell 41 · Python · 86 lines</summary>
 
 ```python
 import numpy as np
@@ -2084,10 +2151,13 @@ fig2.update_layout(
 fig2.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 41 of the notebook](research_code.ipynb).*
 
+*Interactive Plotly output in [cell 41 of the notebook](research_code.ipynb).*
 
-
+<details><summary>Cell 42 · Python · 87 lines</summary>
 
 ```python
 import numpy as np
@@ -2179,8 +2249,11 @@ fig.update_layout(
 fig.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 42 of the notebook](research_code.ipynb).*
 
+<details><summary>Cell 43 · Python · 65 lines</summary>
 
 ```python
 # set threshold
@@ -2250,12 +2323,20 @@ fig2.update_layout(
 fig2.show()
 ```
 
-    First bid where distance >= 0.05: 3579.9331103678933
-    Distance there: 0.05012018506480409
-    
+</details>
 
+<details><summary>Cell 43 · Output</summary>
 
+```text
+First bid where distance >= 0.05: 3579.9331103678933
+Distance there: 0.05012018506480409
+```
 
+</details>
+
+*Interactive Plotly output in [cell 43 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 44 · Python · 19 lines</summary>
 
 ```python
 fig2 = go.Figure()
@@ -2279,39 +2360,31 @@ fig2.update_layout(
 fig2.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 44 of the notebook](research_code.ipynb).*
 
+## Round 2 Manual: Three-Pillar Resource Allocation Optimization
 
-```python
-
-```
-
-
-# Manual_Analysis.md
-
----
-
-# Round 2 Manual: Three-Pillar Resource Allocation Optimization
-
-> **Budget:** 50,000 XIRECS  
-> **Pillars:** Research (logarithmic) · Scale (linear) · Speed (rank-based)  
-> **Core problem:** Speed payoff depends on the field's allocation distribution ??modeled as Beta(α, β).
+> **Budget:** 50,000 XIRECS<br>
+> **Pillars:** Research (logarithmic) · Scale (linear) · Speed (rank-based)<br>
+> **Core problem:** Speed payoff depends on the field's allocation distribution — modeled as Beta(α, β).
 
 ## Overview
 
-The manual challenge required allocating a fixed budget across three pillars with different marginal return structures.  
+The manual challenge required allocating a fixed budget across three pillars with different marginal return structures.<br>
 Speed was rank-based: its payoff depended entirely on competitors' allocations, making distributional modeling critical.
 
 **Approach:**
 1. Fix Speed allocation z, optimize Research/Scale split for the remaining budget
 2. Model Speed distribution as Beta(α, β); compute expected Speed multiplier via numerical integration
-3. Penalize sensitivity to (α, β) misspecification in the objective ??risk-adjusted optimization
+3. Penalize sensitivity to (α, β) misspecification in the objective — risk-adjusted optimization
 
-**Final allocation:** Research 16% (8,000) · Scale 50% (25,000) · Speed 34% (17,000)  
+**Final allocation:** Research 16% (8,000) · Scale 50% (25,000) · Speed 34% (17,000)<br>
 **Manual P&L:** 183,999 XIRECS
 
+<a name="part-48"></a>
 
----
 ## Section 1: A×B Optimization (Research × Scale)
 
 For a fixed Speed allocation z, find the Research/Scale split that maximizes:
@@ -2322,7 +2395,7 @@ subject to x_R + x_S = 50,000 - z.
 
 Research follows a logarithmic growth curve; Scale is linear. Optimal split is derived analytically.
 
-
+<details><summary>Cell 49 · Python · 171 lines</summary>
 
 ```python
 import numpy as np
@@ -2489,23 +2562,31 @@ final_pnl = ab_val * C_score
 
 print("----- ROBUST RESULT -----")
 
-print(f"A ??{opt_x:.2f}%")
-print(f"B ??{opt_y:.2f}%")
-print(f"C ??{opt_z:.2f}%")
+print(f"A ≈ {opt_x:.2f}%")
+print(f"B ≈ {opt_y:.2f}%")
+print(f"C ≈ {opt_z:.2f}%")
 
-print(f"C Score ??{C_score:.4f}")
+print(f"C Score ≈ {C_score:.4f}")
 
-print(f"Total PnL ??{final_pnl - 50000:.2f}")
+print(f"Total PnL ≈ {final_pnl - 50000:.2f}")
 ```
 
-    ----- ROBUST RESULT -----
-    A ??16.97%
-    B ??51.91%
-    C ??31.12%
-    C Score ??0.6326
-    Total PnL ??237738.24
-    
+</details>
 
+<details><summary>Cell 49 · Output</summary>
+
+```text
+----- ROBUST RESULT -----
+A ≈ 16.97%
+B ≈ 51.91%
+C ≈ 31.12%
+C Score ≈ 0.6326
+Total PnL ≈ 237738.24
+```
+
+</details>
+
+<details><summary>Cell 50 · Python · 80 lines</summary>
 
 ```python
 import numpy as np
@@ -2520,14 +2601,14 @@ from scipy.stats import beta
 def get_max_ab(z):
     remaining = 100 - z
     if remaining <= 0: return 0, 0, 0
-    
-    # Find x split to maximize A×B (y = remaining ??x)
+
+    # Find x split to maximize A×B (y = remaining − x)
     def objective_ab(x):
         y = remaining - x
         A = 200000 * np.log(1 + x) / np.log(101)
         B = 0.07 * y
         return -(A * B)
-    
+
     # 1D optimization over x
     res_inner = minimize_scalar(objective_ab, bounds=(0.1, remaining-0.1), method='bounded')
     opt_x = res_inner.x
@@ -2546,12 +2627,12 @@ def get_pnl_full(z, alpha, b_param):
 def ranking_sharpe_objective(z, alpha, b_param):
     z = float(z)
     curr_pnl, ab_max, _, _, _ = get_pnl_full(z, alpha, b_param)
-    
+
     # Compute change in optimal A×B per 1% change in z (opportunity cost)
     delta = 1.0
     ab_up, _, _ = get_max_ab(z + delta if z + delta <= 100 else z)
     ab_down, _, _ = get_max_ab(z - delta if z - delta >= 0 else z)
-    
+
     rank_risk = (abs(ab_max - ab_up) + abs(ab_max - ab_down)) / 2
     return -(curr_pnl / (rank_risk + 1e-9))
 
@@ -2590,23 +2671,31 @@ fig.update_layout(height=800, title=f"<b>Final Strategy Analysis (Fixed C={opt_z
 fig.show()
 ```
 
-    --- ?�교?�된 최적??결과 ---
-    A: 15.69%, B: 46.98%, C: 37.32%
-    PnL: 238032.78 | Threshold: ?�위 22.76%
-    
+</details>
 
+<details><summary>Cell 50 · Output</summary>
 
+```text
+--- 정교화된 최적화 결과 ---
+A: 15.69%, B: 46.98%, C: 37.32%
+PnL: 238032.78 | Threshold: 상위 22.76%
+```
 
----
+</details>
+
+*Interactive Plotly output in [cell 50 of the notebook](research_code.ipynb).*
+
+<a name="part-51"></a>
+
 ## Section 2: Beta Distribution Modeling for Speed
 
 Speed multiplier is rank-based: modeled by fitting a Beta(α, β) distribution to competitors' Speed allocations.
 
-Parameters: α=1.5, β=5 ??reflecting moderate concentration in the low-to-mid range with a long right tail.
+Parameters: α=1.5, β=5 — reflecting moderate concentration in the low-to-mid range with a long right tail.
 
-**Sensitivity analysis:** P&L was materially more sensitive to β than α. Higher Speed allocation reduced this sensitivity ??the risk-adjusted objective pushed toward elevated Speed investment.
+**Sensitivity analysis:** P&L was materially more sensitive to β than α. Higher Speed allocation reduced this sensitivity — the risk-adjusted objective pushed toward elevated Speed investment.
 
-
+<details><summary>Cell 52 · Python · 112 lines</summary>
 
 ```python
 import numpy as np
@@ -2622,13 +2711,13 @@ def optimize_allocation(a, b_param):
 
     def objective(p):
         x, y, z = p
-        # Soft constraint: sum ??100 (SLSQP handles this well)
+        # Soft constraint: sum ≤ 100 (SLSQP handles this well)
         if x + y + z > 100.01: return 1e10
 
         A = 200000 * np.log(1 + x) / np.log(101)
         B = 0.07 * y
 
-        # Convert z allocation (0??00) to fraction (0??)
+        # Convert z allocation (0–100) to fraction (0–1)
         z_ratio = np.clip(z / 100, 1e-9, 1-1e-9)
 
         # Estimate rank using Beta CDF
@@ -2638,7 +2727,7 @@ def optimize_allocation(a, b_param):
         pnl = A * B * C
         return -pnl
 
-    # Constraint: x + y + z ??100
+    # Constraint: x + y + z ≤ 100
     cons = ({'type': 'ineq', 'fun': lambda p: 100 - np.sum(p)})
     bounds = [(0, 100), (0, 100), (0, 100)]
 
@@ -2660,10 +2749,10 @@ def compute_pnl(p, a, b_param):
     A = 200000 * np.log(1 + x) / np.log(101)
     B = 0.07 * y
     z_ratio = np.clip(z / 100, 1e-9, 1-1e-9)
-    
+
     rank_pct = beta.cdf(z_ratio, a, b_param)
     C = 0.1 + 0.8 * rank_pct
-    
+
     pnl = A * B * C - 50000
     return pnl
 
@@ -2696,7 +2785,7 @@ for i, b_t in enumerate(b_grid):
         # 2. Apply strategy from assumed parameters to actual parameter environment
         pnl_from_assumed = compute_pnl(x_assumed, a_t, b_t)
 
-        # Regret = max achievable P&L ??strategy P&L under assumed params
+        # Regret = max achievable P&L − strategy P&L under assumed params
         regret[i, j] = pnl_true_max - pnl_from_assumed
 
 ##################################
@@ -2723,9 +2812,12 @@ fig.update_layout(
 fig.show()
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 52 of the notebook](research_code.ipynb).*
 
----
+<a name="part-53"></a>
+
 ## Section 3: Grid Search & Final Allocation
 
 Grid search over (α, β, z) with risk-adjusted target function:
@@ -2734,7 +2826,7 @@ Target(α, β) = P&L*(α, β) / (α_risk × β_risk)
 ```
 where α_risk and β_risk measure sensitivity to 0.1-unit perturbations in the Beta parameters.
 
-
+<details><summary>Cell 54 · Python · 285 lines</summary>
 
 ```python
 import numpy as np
@@ -2902,15 +2994,15 @@ threshold_pct = (1 - rank_p) * 100
 
 print("----- ROBUST RESULT -----")
 
-print(f"A ??{opt_x:.2f}%")
-print(f"B ??{opt_y:.2f}%")
-print(f"C ??{opt_z:.2f}%")
+print(f"A ≈ {opt_x:.2f}%")
+print(f"B ≈ {opt_y:.2f}%")
+print(f"C ≈ {opt_z:.2f}%")
 
-print(f"C Score ??{C_score:.4f}")
+print(f"C Score ≈ {C_score:.4f}")
 
-print(f"Expected PnL ??{final_pnl - 50000:,.0f}")
+print(f"Expected PnL ≈ {final_pnl - 50000:,.0f}")
 
-print(f"Target Threshold ??top {threshold_pct:.2f}%")
+print(f"Target Threshold ≈ top {threshold_pct:.2f}%")
 
 
 ##################################
@@ -3024,20 +3116,22 @@ fig.update_layout(
 fig.show()
 ```
 
-    ----- ROBUST RESULT -----
-    A ??16.40%
-    B ??49.70%
-    C ??33.90%
-    C Score ??0.6280
-    Expected PnL ??220,432
-    Target Threshold ???�위 34.00%
-    
+</details>
 
+<details><summary>Cell 54 · Output</summary>
 
-
-
-```python
-
+```text
+----- ROBUST RESULT -----
+A ≈ 16.40%
+B ≈ 49.70%
+C ≈ 33.90%
+C Score ≈ 0.6280
+Expected PnL ≈ 220,432
+Target Threshold ≈ 상위 34.00%
 ```
 
+</details>
 
+*Interactive Plotly output in [cell 54 of the notebook](research_code.ipynb).*
+
+[All rounds](../../README.md) · [Round 2 write-up](../ROUND2_DESCRIPTION.md) · [CSV data](../_source_data/) · [Notebook](research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round2/_source_code/research_code.ipynb)

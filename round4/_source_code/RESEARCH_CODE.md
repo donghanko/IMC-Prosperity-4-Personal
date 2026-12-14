@@ -1,8 +1,52 @@
-# TestAnalysis.md
+# Round 4 Â· Research notebook
 
----
+[All rounds](../../README.md) Â· [Round 4 write-up](../ROUND4_DESCRIPTION.md) Â· [CSV data](../_source_data/) Â· [Notebook](research_code.ipynb) Â· [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round4/_source_code/research_code.ipynb)
 
-### Round 4: Identity Disclosure, Volatility Clustering & Exotic Options
+Expand a cell to read its Python or saved output. Static charts appear inline. Open the notebook for interactive Plotly figures.
+
+<details><summary>Jump to a section</summary>
+
+- [Setup â€” Imports & Data Loading](#part-4)
+- [Part 1: Algorithmic Trading â€” Order Flow & Microstructure](#part-6)
+- [1-1. Trader Taxonomy](#part-7)
+- [1-2. Delta Hedging & Arbitrage Screening](#part-18)
+- [1-3. Wing Model â€” IV Fair Value & Arbitrage Screening](#part-20)
+- [1-4. IV Term Structure Signal â€” Log-Moneyness Mean Reversion](#part-22)
+- [1-5. OU Process Validation](#part-24)
+- [Part 2: Manual Trading â€” Exotic Options Portfolio Optimization](#part-26)
+- [Portfolio Analysis â€” Payoff & PnL Distribution (Plotly)](#part-28)
+- [Key Takeaways](#part-30)
+
+</details>
+
+<details><summary>Cell 01 Â· Python Â· 20 lines</summary>
+
+```python
+# â”€â”€ Colab Setup (Auto-generated)
+import os, sys
+
+try:
+    import google.colab
+    IN_COLAB = True
+except ImportError:
+    IN_COLAB = False
+
+if IN_COLAB:
+    import subprocess
+    # Clone repo to access _source_data/round4
+    subprocess.run(
+        ["git", "clone", "--depth=1",
+         "https://github.com/donghanko/IMC-Prosperity-4-Personal.git",
+         "/content/repo"],
+        check=True
+    )
+    os.chdir("/content/repo/round4/_source_code")
+    print(f"[Colab] Working directory: {os.getcwd()}")
+```
+
+</details>
+
+## Round 4: Identity Disclosure, Volatility Clustering & Exotic Options
 
 #### Core Components
 
@@ -11,8 +55,11 @@
 | **Part 1** | **Algorithmic Trading** | Trader ID behavioral taxonomy, empirical delta-hedging verification, Wing model surface fitting, and log-moneyness modeling via Ornstein-Uhlenbeck (OU) processes. |
 | **Part 2** | **Manual Trading** | Portfolio risk optimization for AETHER_CRYSTAL exotic options under localized path-variance constraints. |
 
-## Setup ??Imports & Data Loading
+<a name="part-4"></a>
 
+## Setup â€” Imports & Data Loading
+
+<details><summary>Cell 05 Â· Python Â· 26 lines</summary>
 
 ```python
 import numpy as np
@@ -23,17 +70,17 @@ from plotly.subplots import make_subplots
 import warnings
 warnings.filterwarnings('ignore')
 
-# ?€?€ Data loading ?€?€
+# â”€â”€ Data loading â”€â”€
 DAYS = [1, 2, 3]
 prices = pd.concat(
-    [pd.read_csv(f'prices_round_4_day_{d}.csv', sep=';').assign(day=d-1) for d in DAYS],
+    [pd.read_csv(f'../_source_data/prices_round_4_day_{d}.csv', sep=';').assign(day=d-1) for d in DAYS],
     ignore_index=True
 )
 prices['global_ts'] = prices['day'] * 1_000_000 + prices['timestamp']
 prices['mid_price'] = (prices['bid_price_1'] + prices['ask_price_1']) / 2
 
 trades = pd.concat(
-    [pd.read_csv(f'trades_round_4_day_{d}.csv', sep=';').assign(day=d-1) for d in DAYS],
+    [pd.read_csv(f'../_source_data/trades_round_4_day_{d}.csv', sep=';').assign(day=d-1) for d in DAYS],
     ignore_index=True
 )
 trades['global_ts'] = trades['day'] * 1_000_000 + trades['timestamp']
@@ -41,20 +88,34 @@ trades['global_ts'] = trades['day'] * 1_000_000 + trades['timestamp']
 print(f"Prices: {len(prices):,} rows | Trades: {len(trades):,} rows")
 print(f"Products: {sorted(prices['product'].unique())}")
 print(f"Marks: {sorted(set(trades['buyer'].unique()) | set(trades['seller'].unique()))}")
-
 ```
 
-    c:\Users\dhko23\AppData\Local\anaconda3\Lib\site-packages\pandas\core\arrays\masked.py:61: UserWarning: Pandas requires version '1.3.6' or newer of 'bottleneck' (version '1.3.5' currently installed).
-      from pandas.core import (
-    
+</details>
 
-    Prices: 360,000 rows | Trades: 4,281 rows
-    Products: ['HYDROGEL_PACK', 'VELVETFRUIT_EXTRACT', 'VEV_4000', 'VEV_4500', 'VEV_5000', 'VEV_5100', 'VEV_5200', 'VEV_5300', 'VEV_5400', 'VEV_5500', 'VEV_6000', 'VEV_6500']
-    Marks: ['Mark 01', 'Mark 14', 'Mark 22', 'Mark 38', 'Mark 49', 'Mark 55', 'Mark 67']
-    
+<details><summary>Cell 05 Â· Diagnostics</summary>
 
----
-# Part 1: Algorithmic Trading ??Order Flow & Microstructure
+```text
+~/AppData\Local\anaconda3\Lib\site-packages\pandas\core\arrays\masked.py:61: UserWarning: Pandas requires version '1.3.6' or newer of 'bottleneck' (version '1.3.5' currently installed).
+  from pandas.core import (
+```
+
+</details>
+
+<details><summary>Cell 05 Â· Output</summary>
+
+```text
+Prices: 360,000 rows | Trades: 4,281 rows
+Products: ['HYDROGEL_PACK', 'VELVETFRUIT_EXTRACT', 'VEV_4000', 'VEV_4500', 'VEV_5000', 'VEV_5100', 'VEV_5200', 'VEV_5300', 'VEV_5400', 'VEV_5500', 'VEV_6000', 'VEV_6500']
+Marks: ['Mark 01', 'Mark 14', 'Mark 22', 'Mark 38', 'Mark 49', 'Mark 55', 'Mark 67']
+```
+
+</details>
+
+<a name="part-6"></a>
+
+## Part 1: Algorithmic Trading â€” Order Flow & Microstructure
+
+<a name="part-7"></a>
 
 ## 1-1. Trader Taxonomy
 
@@ -67,6 +128,7 @@ print(f"Marks: {sorted(set(trades['buyer'].unique()) | set(trades['seller'].uniq
 | **Mark 49** | Short-term momentum seller | Underlying only; net short seller |
 | **Mark 67** | Underlying accumulator | Market-takes buys only; price rises after fills |
 
+<details><summary>Cell 08 Â· Python Â· 217 lines</summary>
 
 ```python
 # === Mark 01 Delta Neutrality Analysis (Market-Implied IV) ===
@@ -82,7 +144,7 @@ option_strikes = {
     'VEV_5400': 5400, 'VEV_5500': 5500, 'VEV_6000': 6000, 'VEV_6500': 6500,
 }
 
-# ?€?€?€ BS helpers (vectorized) ?€?€?€
+# â”€â”€â”€ BS helpers (vectorized) â”€â”€â”€
 def bs_call_price_vec(S, K, T, sigma, r=0):
     S, T, sigma = np.asarray(S, float), np.asarray(T, float), np.asarray(sigma, float)
     result = np.maximum(S - K, 0.0)
@@ -122,7 +184,7 @@ def calc_iv_bisection_vec(S, K, T, C, r=0, tol=1e-5, max_iter=100):
     sigma[valid] = (L + H) / 2.0
     return sigma
 
-# ?€?€?€ 1. Build IV surface from market prices ?€?€?€
+# â”€â”€â”€ 1. Build IV surface from market prices â”€â”€â”€
 print("Computing IV for each option from market data (bisection)...")
 
 und_px = prices[prices['product'] == 'VELVETFRUIT_EXTRACT'][['global_ts', 'mid_price']].copy()
@@ -147,7 +209,7 @@ for sym, K in option_strikes.items():
     else:
         print(f"  {sym} (K={K}): IV = N/A")
 
-# ?€?€?€ 2. Mark 01 positions ?€?€?€
+# â”€â”€â”€ 2. Mark 01 positions â”€â”€â”€
 m1_all = trades[(trades['buyer'] == 'Mark 01') | (trades['seller'] == 'Mark 01')].copy()
 m1_all['signed_qty'] = m1_all.apply(
     lambda r: r['quantity'] if r['buyer'] == 'Mark 01' else -r['quantity'], axis=1)
@@ -168,7 +230,7 @@ print(f"\nVEV_6000 buy price: {otm_trades[otm_trades['symbol']=='VEV_6000']['pri
 print(f"VEV_6500 buy price: {otm_trades[otm_trades['symbol']=='VEV_6500']['price'].unique()}")
 print(f"Total OTM cost: {(otm_trades['price'] * otm_trades['quantity']).sum():.2f}")
 
-# ?€?€?€ 3. Portfolio delta using market-implied IV ?€?€?€
+# â”€â”€â”€ 3. Portfolio delta using market-implied IV â”€â”€â”€
 print("\nComputing portfolio delta with market-implied IV...")
 
 ts_keys = iv_all['global_ts'].values
@@ -237,7 +299,7 @@ print(f"  OTM delta contribution: {delta_df['otm_delta'].abs().mean():.4f}")
 print(f"  Delta WITH == WITHOUT OTM? "
       f"{np.allclose(delta_df['portfolio_delta'], delta_df['delta_without_otm'], atol=0.5)}")
 
-# ?€?€?€ 4. Plotly chart ?€?€?€
+# â”€â”€â”€ 4. Plotly chart â”€â”€â”€
 fig = make_subplots(rows=3, cols=1, shared_xaxes=True,
     subplot_titles=('Mark 01 Portfolio Delta (Market-Implied IV)',
                     'Mark 01 Cumulative Positions',
@@ -275,7 +337,7 @@ fig.update_yaxes(title_text='Price', row=3, col=1)
 fig.update_xaxes(title_text='Global Timestamp', row=3, col=1)
 fig.show()
 
-# ?€?€?€ 5. Conclusion ?€?€?€
+# â”€â”€â”€ 5. Conclusion â”€â”€â”€
 print("\n" + "=" * 70)
 print("CONCLUSION")
 print("=" * 70)
@@ -284,62 +346,72 @@ VEV_6000/6500: bought at price=0 (FREE), IV from market ~0.80/~1.18
 OTM delta contribution: {delta_df['otm_delta'].abs().mean():.4f}
 Portfolio mean delta: {delta_df['portfolio_delta'].mean():+.1f}
 Mark 01 is NOT delta-neutral (large positive delta bias).
-OTM calls add minimal delta ??they are cheap/free convex payoff.
+OTM calls add minimal delta â€” they are cheap/free convex payoff.
 """)
-
 ```
 
-    Computing IV for each option from market data (bisection)...
-      VEV_4000 (K=4000): IV mean=1.1655, [0.7919, 2.1668]
-      VEV_4500 (K=4500): IV mean=0.6507, [0.4688, 1.3033]
-      VEV_5000 (K=5000): IV mean=0.3090, [0.2097, 0.4871]
-      VEV_5100 (K=5100): IV mean=0.3021, [0.2549, 0.4140]
-      VEV_5200 (K=5200): IV mean=0.3090, [0.2630, 0.4091]
-      VEV_5300 (K=5300): IV mean=0.3141, [0.2628, 0.4095]
-      VEV_5400 (K=5400): IV mean=0.2944, [0.2495, 0.3870]
-      VEV_5500 (K=5500): IV mean=0.3162, [0.2717, 0.4183]
-      VEV_6000 (K=6000): IV mean=0.5560, [0.4095, 0.8502]
-      VEV_6500 (K=6500): IV mean=0.8411, [0.6269, 1.2772]
-    
-    ======================================================================
-    Mark 01 Final Net Positions
-    ======================================================================
-      VELVETFRUIT_EXTRACT      : net=   +42  bought= 1417 @5245.43
-      VEV_5200                 : net=   +34  bought=   34 @  65.36
-      VEV_5300                 : net=  +439  bought=  439 @  35.89
-      VEV_5400                 : net=  +911  bought=  911 @  11.09
-      VEV_5500                 : net= +1042  bought= 1042 @   3.85
-      VEV_6000                 : net= +1105  bought= 1105 @   0.00
-      VEV_6500                 : net= +1105  bought= 1105 @   0.00
-    
-    VEV_6000 buy price: [0.]
-    VEV_6500 buy price: [0.]
-    Total OTM cost: 0.00
-    
-    Computing portfolio delta with market-implied IV...
-    
-    Portfolio Delta Stats (market-implied IV):
-      Mean delta:     +145.58
-      Mean |delta|:   145.64
-      OTM delta contribution: 5.2716
-      Delta WITH == WITHOUT OTM? False
-    
+</details>
 
+<details><summary>Cell 08 Â· Output</summary>
 
+```text
+Computing IV for each option from market data (bisection)...
+  VEV_4000 (K=4000): IV mean=1.1655, [0.7919, 2.1668]
+  VEV_4500 (K=4500): IV mean=0.6507, [0.4688, 1.3033]
+  VEV_5000 (K=5000): IV mean=0.3090, [0.2097, 0.4871]
+  VEV_5100 (K=5100): IV mean=0.3021, [0.2549, 0.4140]
+  VEV_5200 (K=5200): IV mean=0.3090, [0.2630, 0.4091]
+  VEV_5300 (K=5300): IV mean=0.3141, [0.2628, 0.4095]
+  VEV_5400 (K=5400): IV mean=0.2944, [0.2495, 0.3870]
+  VEV_5500 (K=5500): IV mean=0.3162, [0.2717, 0.4183]
+  VEV_6000 (K=6000): IV mean=0.5560, [0.4095, 0.8502]
+  VEV_6500 (K=6500): IV mean=0.8411, [0.6269, 1.2772]
 
-    
-    ======================================================================
-    CONCLUSION
-    ======================================================================
-    
-    VEV_6000/6500: bought at price=0 (FREE), IV from market ~0.80/~1.18
-    OTM delta contribution: 5.2716
-    Portfolio mean delta: +145.6
-    Mark 01 is NOT delta-neutral (large positive delta bias).
-    OTM calls add minimal delta ??they are cheap/free convex payoff.
-    
-    
+======================================================================
+Mark 01 Final Net Positions
+======================================================================
+  VELVETFRUIT_EXTRACT      : net=   +42  bought= 1417 @5245.43
+  VEV_5200                 : net=   +34  bought=   34 @  65.36
+  VEV_5300                 : net=  +439  bought=  439 @  35.89
+  VEV_5400                 : net=  +911  bought=  911 @  11.09
+  VEV_5500                 : net= +1042  bought= 1042 @   3.85
+  VEV_6000                 : net= +1105  bought= 1105 @   0.00
+  VEV_6500                 : net= +1105  bought= 1105 @   0.00
 
+VEV_6000 buy price: [0.]
+VEV_6500 buy price: [0.]
+Total OTM cost: 0.00
+
+Computing portfolio delta with market-implied IV...
+
+Portfolio Delta Stats (market-implied IV):
+  Mean delta:     +145.58
+  Mean |delta|:   145.64
+  OTM delta contribution: 5.2716
+  Delta WITH == WITHOUT OTM? False
+```
+
+</details>
+
+*Interactive Plotly output in [cell 8 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 08 Â· Output</summary>
+
+```text
+======================================================================
+CONCLUSION
+======================================================================
+
+VEV_6000/6500: bought at price=0 (FREE), IV from market ~0.80/~1.18
+OTM delta contribution: 5.2716
+Portfolio mean delta: +145.6
+Mark 01 is NOT delta-neutral (large positive delta bias).
+OTM calls add minimal delta â€” they are cheap/free convex payoff.
+```
+
+</details>
+
+<details><summary>Cell 09 Â· Python Â· 218 lines</summary>
 
 ```python
 # === Mark 14 Delta Neutrality Analysis (Market-Implied IV) ===
@@ -393,7 +465,7 @@ def calc_iv_bisection_vec(S, K, T, C, r=0, tol=1e-5, max_iter=100):
     sigma[valid] = (L + H) / 2.0
     return sigma
 
-# ?€?€?€ 1. IV surface (reuse if already computed) ?€?€?€
+# â”€â”€â”€ 1. IV surface (reuse if already computed) â”€â”€â”€
 try:
     _ = iv_all['T']
     print("Reusing IV surface from previous cell...")
@@ -425,7 +497,7 @@ def find_nearest_idx(ts):
     elif idx > 0 and abs(ts_keys[idx] - ts) > abs(ts_keys[idx-1] - ts): idx -= 1
     return idx
 
-# ?€?€?€ 2. Mark 14 positions ?€?€?€
+# â”€â”€â”€ 2. Mark 14 positions â”€â”€â”€
 MARK = 'Mark 14'
 m_all = trades[(trades['buyer'] == MARK) | (trades['seller'] == MARK)].copy()
 m_all['signed_qty'] = m_all.apply(
@@ -444,7 +516,7 @@ for sym in sorted(m_all['symbol'].unique()):
     avg_sell = sub[sub['signed_qty'] < 0]['price'].mean() if (sub['signed_qty'] < 0).any() else 0
     print(f"  {sym:25s}: net={net:+6d}  bought={bought:5d} @{avg_buy:7.2f}  sold={sold:5d} @{avg_sell:7.2f}")
 
-# ?€?€?€ 3. Portfolio delta (VEV options only, skip HYDROGEL_PACK) ?€?€?€
+# â”€â”€â”€ 3. Portfolio delta (VEV options only, skip HYDROGEL_PACK) â”€â”€â”€
 print("\nComputing portfolio delta...")
 positions = {}
 delta_records = []
@@ -503,7 +575,7 @@ print(f"  |delta| < 5:    {(delta_df['portfolio_delta'].abs() < 5).mean()*100:.1
 print(f"  |delta| < 10:   {(delta_df['portfolio_delta'].abs() < 10).mean()*100:.1f}%")
 print(f"  |delta| < 20:   {(delta_df['portfolio_delta'].abs() < 20).mean()*100:.1f}%")
 
-# ?€?€?€ 4. Plotly chart ?€?€?€
+# â”€â”€â”€ 4. Plotly chart â”€â”€â”€
 fig = make_subplots(rows=3, cols=1, shared_xaxes=True,
     subplot_titles=(f'{MARK} Portfolio Delta (Market-Implied IV)',
                     f'{MARK} Cumulative Positions',
@@ -541,7 +613,7 @@ fig.update_yaxes(title_text='Price', row=3, col=1)
 fig.update_xaxes(title_text='Global Timestamp', row=3, col=1)
 fig.show()
 
-# ?€?€?€ 5. Conclusion ?€?€?€
+# â”€â”€â”€ 5. Conclusion â”€â”€â”€
 print(f"\n{'='*70}")
 print("CONCLUSION")
 print(f"{'='*70}")
@@ -552,74 +624,84 @@ print(f"""
   - Also trades HYDROGEL_PACK (separate product, excluded from delta)
 
 Delta Neutrality:
-  - Mean |delta|: {delta_df['portfolio_delta'].abs().mean():.1f} ??NOT delta-neutral
+  - Mean |delta|: {delta_df['portfolio_delta'].abs().mean():.1f} â†’ NOT delta-neutral
   - Strong long delta bias (mean delta = {delta_df['portfolio_delta'].mean():+.1f})
   - VEV_4000 (ITM call, delta~1.0) acts almost like underlying
   - Underlying + VEV_4000 combined create large directional exposure
 
-??{MARK} is a DIRECTIONAL BUYER, not a delta hedger.
+â†’ {MARK} is a DIRECTIONAL BUYER, not a delta hedger.
   Uses VEV_4000 as leveraged long (same delta as underlying but cheaper margin).
 """)
-
 ```
 
-    Reusing IV surface from previous cell...
-    
-    ======================================================================
-    Mark 14 Final Net Positions
-    ======================================================================
-      HYDROGEL_PACK            : net=   -44  bought= 1989 @9987.79  sold= 2033 @10000.51
-      VELVETFRUIT_EXTRACT      : net=    -2  bought= 1761 @5244.60  sold= 1763 @5249.74
-      VEV_4000                 : net=   +46  bought=  458 @1237.71  sold=  412 @1257.04
-      VEV_5200                 : net=  +122  bought=  122 @  78.64  sold=    0 @   0.00
-      VEV_5300                 : net=  +105  bought=  105 @  39.70  sold=    0 @   0.00
-      VEV_5400                 : net=   +48  bought=   48 @  14.08  sold=    0 @   0.00
-      VEV_5500                 : net=   +27  bought=   27 @   5.71  sold=    0 @   0.00
-    
-    Computing portfolio delta...
-    
-    Portfolio Delta Stats:
-      Mean delta:     +130.74
-      Mean |delta|:   133.07
-      Std delta:      67.33
-      |delta| < 5:    1.5%
-      |delta| < 10:   3.9%
-      |delta| < 20:   8.9%
-    
+</details>
 
+<details><summary>Cell 09 Â· Output</summary>
 
+```text
+Reusing IV surface from previous cell...
 
-    
-    ======================================================================
-    CONCLUSION
-    ======================================================================
-    
-    Mark 14 Trading Pattern:
-      - Actively BUYS & SELLS: VEV_4000 (deep ITM, delta~1.0), VELVETFRUIT_EXTRACT
-      - Net long: VEV_5200(+122), VEV_5300(+105), VEV_5400(+48), VEV_5500(+27)
-      - Also trades HYDROGEL_PACK (separate product, excluded from delta)
-    
-    Delta Neutrality:
-      - Mean |delta|: 133.1 ??NOT delta-neutral
-      - Strong long delta bias (mean delta = +130.7)
-      - VEV_4000 (ITM call, delta~1.0) acts almost like underlying
-      - Underlying + VEV_4000 combined create large directional exposure
-    
-    ??Mark 14 is a DIRECTIONAL BUYER, not a delta hedger.
-      Uses VEV_4000 as leveraged long (same delta as underlying but cheaper margin).
-    
-    
+======================================================================
+Mark 14 Final Net Positions
+======================================================================
+  HYDROGEL_PACK            : net=   -44  bought= 1989 @9987.79  sold= 2033 @10000.51
+  VELVETFRUIT_EXTRACT      : net=    -2  bought= 1761 @5244.60  sold= 1763 @5249.74
+  VEV_4000                 : net=   +46  bought=  458 @1237.71  sold=  412 @1257.04
+  VEV_5200                 : net=  +122  bought=  122 @  78.64  sold=    0 @   0.00
+  VEV_5300                 : net=  +105  bought=  105 @  39.70  sold=    0 @   0.00
+  VEV_5400                 : net=   +48  bought=   48 @  14.08  sold=    0 @   0.00
+  VEV_5500                 : net=   +27  bought=   27 @   5.71  sold=    0 @   0.00
 
+Computing portfolio delta...
+
+Portfolio Delta Stats:
+  Mean delta:     +130.74
+  Mean |delta|:   133.07
+  Std delta:      67.33
+  |delta| < 5:    1.5%
+  |delta| < 10:   3.9%
+  |delta| < 20:   8.9%
+```
+
+</details>
+
+*Interactive Plotly output in [cell 9 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 09 Â· Output</summary>
+
+```text
+======================================================================
+CONCLUSION
+======================================================================
+
+Mark 14 Trading Pattern:
+  - Actively BUYS & SELLS: VEV_4000 (deep ITM, delta~1.0), VELVETFRUIT_EXTRACT
+  - Net long: VEV_5200(+122), VEV_5300(+105), VEV_5400(+48), VEV_5500(+27)
+  - Also trades HYDROGEL_PACK (separate product, excluded from delta)
+
+Delta Neutrality:
+  - Mean |delta|: 133.1 â†’ NOT delta-neutral
+  - Strong long delta bias (mean delta = +130.7)
+  - VEV_4000 (ITM call, delta~1.0) acts almost like underlying
+  - Underlying + VEV_4000 combined create large directional exposure
+
+â†’ Mark 14 is a DIRECTIONAL BUYER, not a delta hedger.
+  Uses VEV_4000 as leveraged long (same delta as underlying but cheaper margin).
+```
+
+</details>
+
+<details><summary>Cell 10 Â· Python Â· 182 lines</summary>
 
 ```python
-# === Mark 22 Analysis: Selling Underlying + ATM Calls ??Price Impact ===
+# === Mark 22 Analysis: Selling Underlying + ATM Calls â†’ Price Impact ===
 from scipy.stats import norm
 
 MARK = 'Mark 22'
 STARTING_DAYS_TO_EXPIRY = 4
 ANNUAL_DAYS = 252
 
-# ?€?€?€ 1. Positions ?€?€?€
+# â”€â”€â”€ 1. Positions â”€â”€â”€
 m_all = trades[(trades['buyer'] == MARK) | (trades['seller'] == MARK)].copy()
 m_all['signed_qty'] = m_all.apply(
     lambda r: r['quantity'] if r['buyer'] == MARK else -r['quantity'], axis=1)
@@ -640,14 +722,14 @@ print(f"\nMark 22 is OVERWHELMINGLY a seller:")
 print(f"  As buyer:  {(m_all['buyer'] == MARK).sum()}")
 print(f"  As seller: {(m_all['seller'] == MARK).sum()}")
 
-# ?€?€?€ 2. Counterparties ?€?€?€
+# â”€â”€â”€ 2. Counterparties â”€â”€â”€
 print(f"\n{MARK} sells TO:")
 for name, grp in m_all[m_all['seller'] == MARK].groupby('buyer'):
     syms = grp.groupby('symbol')['quantity'].sum()
     sym_str = ', '.join([f"{s}({q})" for s, q in syms.items()])
     print(f"  {name}: {sym_str}")
 
-# ?€?€?€ 3. Price impact after selling underlying ?€?€?€
+# â”€â”€â”€ 3. Price impact after selling underlying â”€â”€â”€
 und_prices_ts = prices[prices['product'] == 'VELVETFRUIT_EXTRACT'][['global_ts', 'mid_price']].copy()
 und_prices_ts = und_prices_ts.sort_values('global_ts').set_index('global_ts')
 
@@ -678,7 +760,7 @@ for la in LOOKAHEADS:
     if len(v) > 0:
         print(f"  +{la:>7d} ts: mean={v.mean():+.2f}, median={v.median():+.2f}, >0: {(v>0).mean()*100:.1f}%")
 
-# ?€?€?€ 4. Price impact after selling ATM calls ?€?€?€
+# â”€â”€â”€ 4. Price impact after selling ATM calls â”€â”€â”€
 atm_syms = ['VEV_5200', 'VEV_5300', 'VEV_5400', 'VEV_5500']
 vev_sells = m_all[(m_all['symbol'].isin(atm_syms)) & (m_all['signed_qty'] < 0)].copy()
 
@@ -706,7 +788,7 @@ for la in LOOKAHEADS:
     if len(v) > 0:
         print(f"  +{la:>7d} ts: mean={v.mean():+.2f}, median={v.median():+.2f}, >0: {(v>0).mean()*100:.1f}%")
 
-# ?€?€?€ 5. Plotly: Cumulative position + underlying price ?€?€?€
+# â”€â”€â”€ 5. Plotly: Cumulative position + underlying price â”€â”€â”€
 positions = {}
 pos_records = []
 for ts in sorted(m_all['global_ts'].unique()):
@@ -774,7 +856,7 @@ fig.update_yaxes(title_text='Return after sell', row=3, col=1)
 fig.update_xaxes(title_text='Global Timestamp', row=3, col=1)
 fig.show()
 
-# ?€?€?€ 6. Conclusion ?€?€?€
+# â”€â”€â”€ 6. Conclusion â”€â”€â”€
 print(f"\n{'='*70}")
 print("CONCLUSION")
 print(f"{'='*70}")
@@ -788,90 +870,100 @@ Mark 22 is the PRIMARY MARKET MAKER / OPTION WRITER:
 Price impact after Mark 22 sells underlying:
   - Short-term (+100~1000 ts): price goes UP ~+1.5 (88% of the time!)
   - Medium-term (+10000 ts): effect dissipates
-  ??Mark 22 sells INTO rising demand (absorbs buy pressure)
-  ??This is classic market-maker behavior: provide liquidity, get adversely selected
+  â†’ Mark 22 sells INTO rising demand (absorbs buy pressure)
+  â†’ This is classic market-maker behavior: provide liquidity, get adversely selected
 
 Mark 22 does NOT sell underlying + ATM calls simultaneously (only 2 overlaps).
 They sell options to Mark 01/14, and separately sell underlying to Mark 49/55/67.
 """)
-
 ```
 
-    ======================================================================
-    Mark 22 Final Net Positions
-    ======================================================================
-      HYDROGEL_PACK            : net=   +10  sold=   32 @9996.88
-      VELVETFRUIT_EXTRACT      : net=  -551  sold=  697 @5248.86
-      VEV_4000                 : net=    +0  sold=    3 @1236.00
-      VEV_4500                 : net=    +0  sold=    3 @ 736.00
-      VEV_5000                 : net=    +0  sold=    3 @ 240.00
-      VEV_5100                 : net=    +0  sold=    3 @ 151.50
-      VEV_5200                 : net=  -156  sold=  159 @  75.65
-      VEV_5300                 : net=  -542  sold=  545 @  36.62
-      VEV_5400                 : net=  -959  sold=  959 @  11.23
-      VEV_5500                 : net= -1069  sold= 1069 @   3.89
-      VEV_6000                 : net= -1105  sold= 1105 @   0.00
-      VEV_6500                 : net= -1105  sold= 1105 @   0.00
-    
-    Mark 22 is OVERWHELMINGLY a seller:
-      As buyer:  42
-      As seller: 1542
-    
-    Mark 22 sells TO:
-      Mark 01: VEV_5200(34), VEV_5300(439), VEV_5400(911), VEV_5500(1042), VEV_6000(1105), VEV_6500(1105)
-      Mark 14: VEV_5200(122), VEV_5300(105), VEV_5400(48), VEV_5500(27)
-      Mark 38: HYDROGEL_PACK(32), VEV_4000(3), VEV_4500(3), VEV_5000(3), VEV_5100(3), VEV_5200(3), VEV_5300(1)
-      Mark 49: VELVETFRUIT_EXTRACT(89)
-      Mark 55: VELVETFRUIT_EXTRACT(62)
-      Mark 67: VELVETFRUIT_EXTRACT(546)
-    
-    ======================================================================
-    Price Impact AFTER Mark 22 Sells Underlying (101 trades)
-    ======================================================================
-      +    100 ts: mean=+1.50, median=+1.50, >0: 88.1%
-      +    500 ts: mean=+1.54, median=+1.50, >0: 79.2%
-      +   1000 ts: mean=+1.56, median=+2.50, >0: 71.3%
-      +   5000 ts: mean=+1.87, median=+1.50, >0: 61.4%
-      +  10000 ts: mean=+0.46, median=-0.50, >0: 48.5%
-      +  50000 ts: mean=+0.37, median=+1.00, >0: 54.1%
-      + 100000 ts: mean=+0.82, median=-1.25, >0: 45.9%
-    
-    ======================================================================
-    Underlying Impact AFTER Mark 22 Sells ATM Calls (791 trades)
-    ======================================================================
-      +    100 ts: mean=+0.02, median=+0.00, >0: 37.9%
-      +    500 ts: mean=-0.03, median=+0.00, >0: 43.0%
-      +   1000 ts: mean=+0.05, median=+0.00, >0: 46.9%
-      +   5000 ts: mean=+0.65, median=+1.00, >0: 52.2%
-      +  10000 ts: mean=+0.62, median=+1.00, >0: 53.7%
-      +  50000 ts: mean=+1.10, median=+1.50, >0: 52.5%
-      + 100000 ts: mean=+2.60, median=+2.50, >0: 54.9%
-    
+</details>
 
+<details><summary>Cell 10 Â· Output</summary>
 
+```text
+======================================================================
+Mark 22 Final Net Positions
+======================================================================
+  HYDROGEL_PACK            : net=   +10  sold=   32 @9996.88
+  VELVETFRUIT_EXTRACT      : net=  -551  sold=  697 @5248.86
+  VEV_4000                 : net=    +0  sold=    3 @1236.00
+  VEV_4500                 : net=    +0  sold=    3 @ 736.00
+  VEV_5000                 : net=    +0  sold=    3 @ 240.00
+  VEV_5100                 : net=    +0  sold=    3 @ 151.50
+  VEV_5200                 : net=  -156  sold=  159 @  75.65
+  VEV_5300                 : net=  -542  sold=  545 @  36.62
+  VEV_5400                 : net=  -959  sold=  959 @  11.23
+  VEV_5500                 : net= -1069  sold= 1069 @   3.89
+  VEV_6000                 : net= -1105  sold= 1105 @   0.00
+  VEV_6500                 : net= -1105  sold= 1105 @   0.00
 
-    
-    ======================================================================
-    CONCLUSION
-    ======================================================================
-    
-    Mark 22 is the PRIMARY MARKET MAKER / OPTION WRITER:
-      - 1542 sells vs 42 buys (97% seller)
-      - Sells OTM/ATM calls to Mark 01 (VEV_5300~6500) and Mark 14 (VEV_5200~5500)
-      - Sells underlying to Mark 49, 55, 67
-      - Net short: UND(-551), VEV_5300(-542), VEV_5400(-959), VEV_5500(-1069), VEV_6000(-1105), VEV_6500(-1105)
-    
-    Price impact after Mark 22 sells underlying:
-      - Short-term (+100~1000 ts): price goes UP ~+1.5 (88% of the time!)
-      - Medium-term (+10000 ts): effect dissipates
-      ??Mark 22 sells INTO rising demand (absorbs buy pressure)
-      ??This is classic market-maker behavior: provide liquidity, get adversely selected
-    
-    Mark 22 does NOT sell underlying + ATM calls simultaneously (only 2 overlaps).
-    They sell options to Mark 01/14, and separately sell underlying to Mark 49/55/67.
-    
-    
+Mark 22 is OVERWHELMINGLY a seller:
+  As buyer:  42
+  As seller: 1542
 
+Mark 22 sells TO:
+  Mark 01: VEV_5200(34), VEV_5300(439), VEV_5400(911), VEV_5500(1042), VEV_6000(1105), VEV_6500(1105)
+  Mark 14: VEV_5200(122), VEV_5300(105), VEV_5400(48), VEV_5500(27)
+  Mark 38: HYDROGEL_PACK(32), VEV_4000(3), VEV_4500(3), VEV_5000(3), VEV_5100(3), VEV_5200(3), VEV_5300(1)
+  Mark 49: VELVETFRUIT_EXTRACT(89)
+  Mark 55: VELVETFRUIT_EXTRACT(62)
+  Mark 67: VELVETFRUIT_EXTRACT(546)
+
+======================================================================
+Price Impact AFTER Mark 22 Sells Underlying (101 trades)
+======================================================================
+  +    100 ts: mean=+1.50, median=+1.50, >0: 88.1%
+  +    500 ts: mean=+1.54, median=+1.50, >0: 79.2%
+  +   1000 ts: mean=+1.56, median=+2.50, >0: 71.3%
+  +   5000 ts: mean=+1.87, median=+1.50, >0: 61.4%
+  +  10000 ts: mean=+0.46, median=-0.50, >0: 48.5%
+  +  50000 ts: mean=+0.37, median=+1.00, >0: 54.1%
+  + 100000 ts: mean=+0.82, median=-1.25, >0: 45.9%
+
+======================================================================
+Underlying Impact AFTER Mark 22 Sells ATM Calls (791 trades)
+======================================================================
+  +    100 ts: mean=+0.02, median=+0.00, >0: 37.9%
+  +    500 ts: mean=-0.03, median=+0.00, >0: 43.0%
+  +   1000 ts: mean=+0.05, median=+0.00, >0: 46.9%
+  +   5000 ts: mean=+0.65, median=+1.00, >0: 52.2%
+  +  10000 ts: mean=+0.62, median=+1.00, >0: 53.7%
+  +  50000 ts: mean=+1.10, median=+1.50, >0: 52.5%
+  + 100000 ts: mean=+2.60, median=+2.50, >0: 54.9%
+```
+
+</details>
+
+*Interactive Plotly output in [cell 10 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 10 Â· Output</summary>
+
+```text
+======================================================================
+CONCLUSION
+======================================================================
+
+Mark 22 is the PRIMARY MARKET MAKER / OPTION WRITER:
+  - 1542 sells vs 42 buys (97% seller)
+  - Sells OTM/ATM calls to Mark 01 (VEV_5300~6500) and Mark 14 (VEV_5200~5500)
+  - Sells underlying to Mark 49, 55, 67
+  - Net short: UND(-551), VEV_5300(-542), VEV_5400(-959), VEV_5500(-1069), VEV_6000(-1105), VEV_6500(-1105)
+
+Price impact after Mark 22 sells underlying:
+  - Short-term (+100~1000 ts): price goes UP ~+1.5 (88% of the time!)
+  - Medium-term (+10000 ts): effect dissipates
+  â†’ Mark 22 sells INTO rising demand (absorbs buy pressure)
+  â†’ This is classic market-maker behavior: provide liquidity, get adversely selected
+
+Mark 22 does NOT sell underlying + ATM calls simultaneously (only 2 overlaps).
+They sell options to Mark 01/14, and separately sell underlying to Mark 49/55/67.
+```
+
+</details>
+
+<details><summary>Cell 11 Â· Python Â· 142 lines</summary>
 
 ```python
 # === Mark 38 Analysis: Buys High, Sells Low? ===
@@ -894,7 +986,7 @@ for sym in sorted(m_all['symbol'].unique()):
     avg_sell = sub[sub['signed_qty'] < 0]['price'].mean() if (sub['signed_qty'] < 0).any() else 0
     print(f"  {sym:25s}: net={net:+6d}  buy={bought:5d}@{avg_buy:9.2f}  sell={sold:5d}@{avg_sell:9.2f}")
 
-# ?€?€?€ HYDROGEL_PACK analysis ?€?€?€
+# â”€â”€â”€ HYDROGEL_PACK analysis â”€â”€â”€
 hg_mid = prices[prices['product'] == 'HYDROGEL_PACK'][['global_ts', 'mid_price']].copy().sort_values('global_ts')
 m_hg = m_all[m_all['symbol'] == 'HYDROGEL_PACK'].copy()
 m_hg = pd.merge_asof(m_hg.sort_values('global_ts'), hg_mid, on='global_ts', direction='nearest')
@@ -906,7 +998,7 @@ print(f"\nHYDROGEL_PACK:")
 print(f"  Avg buy @{hg_buys['price'].mean():.2f}, avg sell @{hg_sells['price'].mean():.2f}")
 print(f"  Edge: buy={hg_buys['edge'].mean():+.2f}, sell={hg_sells['edge'].mean():+.2f}")
 
-# ?€?€?€ VEV_4000 analysis ?€?€?€
+# â”€â”€â”€ VEV_4000 analysis â”€â”€â”€
 v4_mid = prices[prices['product'] == 'VEV_4000'][['global_ts', 'mid_price']].copy().sort_values('global_ts')
 m_v4 = m_all[m_all['symbol'] == 'VEV_4000'].copy()
 m_v4 = pd.merge_asof(m_v4.sort_values('global_ts'), v4_mid, on='global_ts', direction='nearest')
@@ -918,7 +1010,7 @@ print(f"\nVEV_4000:")
 print(f"  Avg buy @{v4_buys['price'].mean():.2f}, avg sell @{v4_sells['price'].mean():.2f}")
 print(f"  Edge: buy={v4_buys['edge'].mean():+.2f}, sell={v4_sells['edge'].mean():+.2f}")
 
-# ?€?€?€ Percentile in range + forward return ?€?€?€
+# â”€â”€â”€ Percentile in range + forward return â”€â”€â”€
 hg_px = hg_mid.set_index('global_ts')['mid_price']
 v4_px = v4_mid.set_index('global_ts')['mid_price']
 
@@ -964,7 +1056,7 @@ def analyze_timing(m_df, px_series, label):
 analyze_timing(m_hg, hg_px, 'HYDROGEL_PACK')
 analyze_timing(m_v4, v4_px, 'VEV_4000')
 
-# ?€?€?€ Plotly: trade markers on price chart ?€?€?€
+# â”€â”€â”€ Plotly: trade markers on price chart â”€â”€â”€
 fig = make_subplots(rows=2, cols=1, shared_xaxes=True,
     subplot_titles=('HYDROGEL_PACK + Mark 38 Trades', 'VEV_4000 + Mark 38 Trades'),
     vertical_spacing=0.1)
@@ -994,7 +1086,7 @@ fig.update_layout(template='plotly_white', height=700,
 fig.update_xaxes(title_text='Global Timestamp', row=2, col=1)
 fig.show()
 
-# ?€?€?€ Conclusion ?€?€?€
+# â”€â”€â”€ Conclusion â”€â”€â”€
 print(f"\n{'='*70}")
 print("CONCLUSION")
 print(f"{'='*70}")
@@ -1005,7 +1097,7 @@ Mark 38's behavior:
     - Confirmed: buys slightly higher in recent range than sells
     - Edge is -7.87/-7.90 (always trading away from mid)
     - Estimated HYDROGEL P&L: ~ -22,500
-  - VEV_4000: buys @1257, sells @1238 -> LOSES ~19 per unit  
+  - VEV_4000: buys @1257, sells @1238 -> LOSES ~19 per unit
     - Does NOT buy high/sell low in terms of range percentile
     - But always trades at worse-than-mid prices (edge -10)
     - Estimated VEV_4000 P&L: ~ -7,500
@@ -1016,83 +1108,93 @@ but it ALWAYS pays the spread (buys at ask, sells at bid).
 This is the "dumb money" that market makers profit from.
 Mark 38 + Mark 14 are mutual counterparties (Mark 38 loses, Mark 14 collects).
 """)
-
 ```
 
-    ======================================================================
-    Mark 38 Final Net Positions
-    ======================================================================
-      HYDROGEL_PACK            : net=   +34  buy= 2065@ 10000.46  sell= 2031@  9988.09
-      VEV_4000                 : net=   -46  buy=  415@  1256.84  sell=  461@  1237.66
-      VEV_4500                 : net=    +0  buy=    3@   736.00  sell=    3@   726.00
-      VEV_5000                 : net=    +0  buy=    3@   240.00  sell=    3@   229.00
-      VEV_5100                 : net=    +0  buy=    3@   151.50  sell=    3@   139.00
-      VEV_5200                 : net=    +0  buy=    3@    83.00  sell=    3@    69.00
-      VEV_5300                 : net=    -2  buy=    1@    41.00  sell=    3@    28.00
-    
-    HYDROGEL_PACK:
-      Avg buy @10000.46, avg sell @9988.09
-      Edge: buy=-7.87, sell=-7.90
-    
-    VEV_4000:
-      Avg buy @1256.84, avg sell @1237.66
-      Edge: buy=-10.32, sell=-10.44
-    
-    ======================================================================
-    HYDROGEL_PACK: Percentile in Range & Forward Return
-    ======================================================================
-      LB   1000: BUY@0.482  SELL@0.479  BUYS HIGH SELLS LOW
-      LB   5000: BUY@0.498  SELL@0.466  BUYS HIGH SELLS LOW
-      LB  10000: BUY@0.496  SELL@0.475  BUYS HIGH SELLS LOW
-      LB  50000: BUY@0.488  SELL@0.495  
-      +  1000ts: after BUY -0.06  after SELL +0.12
-      +  5000ts: after BUY -1.12  after SELL +0.31
-      + 10000ts: after BUY -0.57  after SELL +0.58
-      + 50000ts: after BUY +2.71  after SELL +0.79
-      +100000ts: after BUY +1.09  after SELL +1.10
-    
-    ======================================================================
-    VEV_4000: Percentile in Range & Forward Return
-    ======================================================================
-      LB   1000: BUY@0.479  SELL@0.485  
-      LB   5000: BUY@0.486  SELL@0.502  
-      LB  10000: BUY@0.497  SELL@0.511  
-      LB  50000: BUY@0.492  SELL@0.530  
-      +  1000ts: after BUY +0.28  after SELL +0.07
-      +  5000ts: after BUY -0.05  after SELL -0.07
-      + 10000ts: after BUY -0.23  after SELL -0.06
-      + 50000ts: after BUY -0.58  after SELL -1.60
-      +100000ts: after BUY -0.21  after SELL -0.91
-    
+</details>
 
+<details><summary>Cell 11 Â· Output</summary>
 
+```text
+======================================================================
+Mark 38 Final Net Positions
+======================================================================
+  HYDROGEL_PACK            : net=   +34  buy= 2065@ 10000.46  sell= 2031@  9988.09
+  VEV_4000                 : net=   -46  buy=  415@  1256.84  sell=  461@  1237.66
+  VEV_4500                 : net=    +0  buy=    3@   736.00  sell=    3@   726.00
+  VEV_5000                 : net=    +0  buy=    3@   240.00  sell=    3@   229.00
+  VEV_5100                 : net=    +0  buy=    3@   151.50  sell=    3@   139.00
+  VEV_5200                 : net=    +0  buy=    3@    83.00  sell=    3@    69.00
+  VEV_5300                 : net=    -2  buy=    1@    41.00  sell=    3@    28.00
 
-    
-    ======================================================================
-    CONCLUSION
-    ======================================================================
-    
-    Mark 38's behavior:
-      - Trades almost exclusively with Mark 14 (mutual counterparty)
-      - HYDROGEL_PACK: buys @10000, sells @9988 -> LOSES ~12 per unit
-        - Confirmed: buys slightly higher in recent range than sells
-        - Edge is -7.87/-7.90 (always trading away from mid)
-        - Estimated HYDROGEL PnL: ~ -22,500
-      - VEV_4000: buys @1257, sells @1238 -> LOSES ~19 per unit  
-        - Does NOT buy high/sell low in terms of range percentile
-        - But always trades at worse-than-mid prices (edge -10)
-        - Estimated VEV_4000 PnL: ~ -7,500
-    
-    Mark 38 is a LIQUIDITY TAKER that consistently crosses the spread.
-    It's not necessarily buying at tops/selling at bottoms,
-    but it ALWAYS pays the spread (buys at ask, sells at bid).
-    This is the "dumb money" that market makers profit from.
-    Mark 38 + Mark 14 are mutual counterparties (Mark 38 loses, Mark 14 collects).
-    
-    
+HYDROGEL_PACK:
+  Avg buy @10000.46, avg sell @9988.09
+  Edge: buy=-7.87, sell=-7.90
 
-### Mark 49 ??Momentum Seller (Price Impact Test)
+VEV_4000:
+  Avg buy @1256.84, avg sell @1237.66
+  Edge: buy=-10.32, sell=-10.44
 
+======================================================================
+HYDROGEL_PACK: Percentile in Range & Forward Return
+======================================================================
+  LB   1000: BUY@0.482  SELL@0.479  BUYS HIGH SELLS LOW
+  LB   5000: BUY@0.498  SELL@0.466  BUYS HIGH SELLS LOW
+  LB  10000: BUY@0.496  SELL@0.475  BUYS HIGH SELLS LOW
+  LB  50000: BUY@0.488  SELL@0.495
+  +  1000ts: after BUY -0.06  after SELL +0.12
+  +  5000ts: after BUY -1.12  after SELL +0.31
+  + 10000ts: after BUY -0.57  after SELL +0.58
+  + 50000ts: after BUY +2.71  after SELL +0.79
+  +100000ts: after BUY +1.09  after SELL +1.10
+
+======================================================================
+VEV_4000: Percentile in Range & Forward Return
+======================================================================
+  LB   1000: BUY@0.479  SELL@0.485
+  LB   5000: BUY@0.486  SELL@0.502
+  LB  10000: BUY@0.497  SELL@0.511
+  LB  50000: BUY@0.492  SELL@0.530
+  +  1000ts: after BUY +0.28  after SELL +0.07
+  +  5000ts: after BUY -0.05  after SELL -0.07
+  + 10000ts: after BUY -0.23  after SELL -0.06
+  + 50000ts: after BUY -0.58  after SELL -1.60
+  +100000ts: after BUY -0.21  after SELL -0.91
+```
+
+</details>
+
+*Interactive Plotly output in [cell 11 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 11 Â· Output</summary>
+
+```text
+======================================================================
+CONCLUSION
+======================================================================
+
+Mark 38's behavior:
+  - Trades almost exclusively with Mark 14 (mutual counterparty)
+  - HYDROGEL_PACK: buys @10000, sells @9988 -> LOSES ~12 per unit
+    - Confirmed: buys slightly higher in recent range than sells
+    - Edge is -7.87/-7.90 (always trading away from mid)
+    - Estimated HYDROGEL PnL: ~ -22,500
+  - VEV_4000: buys @1257, sells @1238 -> LOSES ~19 per unit
+    - Does NOT buy high/sell low in terms of range percentile
+    - But always trades at worse-than-mid prices (edge -10)
+    - Estimated VEV_4000 PnL: ~ -7,500
+
+Mark 38 is a LIQUIDITY TAKER that consistently crosses the spread.
+It's not necessarily buying at tops/selling at bottoms,
+but it ALWAYS pays the spread (buys at ask, sells at bid).
+This is the "dumb money" that market makers profit from.
+Mark 38 + Mark 14 are mutual counterparties (Mark 38 loses, Mark 14 collects).
+```
+
+</details>
+
+### Mark 49 â€” Momentum Seller (Price Impact Test)
+
+<details><summary>Cell 13 Â· Python Â· 269 lines</summary>
 
 ```python
 """Mark 49 Analysis: What's its strategy?"""
@@ -1101,13 +1203,13 @@ import numpy as np
 
 DAYS = [1, 2, 3]
 trades = pd.concat(
-    [pd.read_csv(f'trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
+    [pd.read_csv(f'../_source_data/trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
     ignore_index=True
 )
 trades['global_ts'] = (trades['day'] - 1) * 1_000_000 + trades['timestamp']
 
 prices = pd.concat(
-    [pd.read_csv(f'prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
+    [pd.read_csv(f'../_source_data/prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
     ignore_index=True
 )
 prices['global_ts'] = (prices['day'] - 1) * 1_000_000 + prices['timestamp']
@@ -1222,7 +1324,7 @@ for LB in [500, 1000, 5000, 10000, 50000]:
             rng = 1
         pct = (trade['mid_price'] - lb_data.min()) / rng
         pct_results.append({'side': 'BUY' if trade['signed_qty'] > 0 else 'SELL', 'pct': pct})
-    
+
     df_pct = pd.DataFrame(pct_results)
     if len(df_pct) > 0:
         b = df_pct[df_pct['side'] == 'BUY']['pct']
@@ -1353,7 +1455,7 @@ for lookback in [500, 1000, 5000]:
                 'side': 'BUY' if trade['signed_qty'] > 0 else 'SELL',
                 'recent_ret': recent_ret
             })
-    
+
     df_r = pd.DataFrame(results)
     if len(df_r) > 0:
         b = df_r[df_r['side'] == 'BUY']['recent_ret']
@@ -1364,149 +1466,156 @@ for lookback in [500, 1000, 5000]:
               f"{'TREND (buys after up)' if bm > 0.5 else 'CONTRARIAN (buys after down)' if bm < -0.5 else 'NEUTRAL'}")
 
 print("\nDONE")
-
 ```
 
-    ======================================================================
-    Mark 49 Overview
-    ======================================================================
-      VELVETFRUIT_EXTRACT      : net=  -956  buy= 115@5247.71  sell=1071@5249.71
-    
-    Total trades: 122
-      As buyer:  17
-      As seller: 105
-    
-    ======================================================================
-    2. Counterparties
-    ======================================================================
-    Buys from:
-      Mark 22: 89 units @ avg 5249.50
-      Mark 55: 26 units @ avg 5243.40
-    
-    Sells to:
-      Mark 22: 54 units @ avg 5244.14
-      Mark 55: 54 units @ avg 5242.44
-      Mark 67: 963 units @ avg 5250.89
-    
-    ======================================================================
-    3. Trade Timing & Price Position
-    ======================================================================
-    Buys: 17 trades
-      Avg price: 5247.71, avg mid: 5249.21
-      Edge: +1.50 (positive = bought below mid)
-      Buys at bid: 94.1%
-      Buys at ask: 5.9%
-    
-    Sells: 105 trades
-      Avg price: 5249.71, avg mid: 5249.04
-      Edge: +0.67 (positive = sold above mid)
-      Sells at bid: 1.0%
-      Sells at ask: 99.0%
-    
-    ======================================================================
-    4. Cumulative Position Over Time
-    ======================================================================
-         global_ts   price  mid_price  signed_qty  cum_pos
-    0         9400  5244.0     5243.5          -8       -8
-    6       109000  5265.0     5264.5         -12      -60
-    12      265400  5250.0     5249.0          -9      -93
-    18      343400  5251.0     5250.5         -13     -157
-    24      514100  5263.0     5264.5           7     -195
-    30      713400  5269.0     5268.5         -13     -229
-    36      887800  5252.0     5253.5           8     -271
-    42     1112600  5257.0     5256.5         -10     -336
-    48     1199400  5262.0     5261.5          -8     -393
-    54     1323500  5269.0     5268.0         -14     -430
-    60     1493000  5240.0     5239.5         -12     -478
-    66     1720500  5237.0     5236.5         -11     -540
-    72     1840900  5256.0     5255.5         -11     -575
-    78     1912000  5276.0     5275.5          -9     -642
-    84     2077300  5256.0     5255.5          -6     -678
-    90     2254300  5239.0     5238.5         -15     -730
-    96     2357500  5216.0     5215.5         -11     -759
-    102    2653400  5252.0     5251.5          -9     -790
-    108    2718600  5257.0     5256.5         -12     -857
-    114    2843500  5238.0     5237.5          -7     -901
-    120    2969100  5263.0     5262.5         -11     -941
-    
-    ======================================================================
-    5. Price Context at Trade Time
-    ======================================================================
-      LB    500: BUY @0.626  SELL @0.115  buys HIGH sells LOW
-      LB   1000: BUY @0.614  SELL @0.204  buys HIGH sells LOW
-      LB   5000: BUY @0.542  SELL @0.337  buys HIGH sells LOW
-      LB  10000: BUY @0.540  SELL @0.388  buys HIGH sells LOW
-      LB  50000: BUY @0.481  SELL @0.448  buys HIGH sells LOW
-    
-    ======================================================================
-    6. Forward Return After Mark 49 Trades
-    ======================================================================
-      +   100ts: BUY fwd=-1.26(win:12%)  SELL fwd=+1.90(price_down:2%)
-      +   500ts: BUY fwd=-1.82(win:18%)  SELL fwd=+1.82(price_down:13%)
-      +  1000ts: BUY fwd=-1.97(win:35%)  SELL fwd=+2.14(price_down:15%)
-      +  5000ts: BUY fwd=-0.56(win:35%)  SELL fwd=+1.99(price_down:39%)
-      + 10000ts: BUY fwd=-3.15(win:24%)  SELL fwd=+1.88(price_down:42%)
-      + 50000ts: BUY fwd=-7.81(win:38%)  SELL fwd=+1.27(price_down:48%)
-      +100000ts: BUY fwd=-3.06(win:31%)  SELL fwd=+0.73(price_down:50%)
-    
-    ======================================================================
-    7. Trade Pattern
-    ======================================================================
-      Time between trades: mean=24586 ts, median=16700 ts
-      Min gap: 0 ts, Max gap: 125300 ts
-    
-      Qty per trade: mean=9.7, median=9
-      Qty distribution:
-    quantity
-    2      1
-    3      3
-    4      1
-    5      7
-    6      4
-    7      7
-    8     22
-    9     17
-    10    12
-    11    12
-    12    11
-    13     7
-    14    11
-    15     7
-    
-      Day 1: 40 trades, net=-304
-        Buys:  38 units @ 5251.83
-        Sells: 342 units @ 5249.56
-    
-      Day 2: 43 trades, net=-360
-        Buys:  40 units @ 5253.00
-        Sells: 400 units @ 5256.43
-    
-      Day 3: 39 trades, net=-292
-        Buys:  37 units @ 5236.40
-        Sells: 329 units @ 5242.56
-    
-    ======================================================================
-    8. Estimated PnL (FIFO)
-    ======================================================================
-      Total bought value: 603,473
-      Total sold value:   5,622,963
-      Net position:       -956
-      Last mid price:     5232.00
-      Mark-to-market PnL: +17,698
-      (= sold - bought + remaining_pos * last_price)
-    
-    ======================================================================
-    9. Trend vs Contrarian
-    ======================================================================
-      LB   500: recent_ret before BUY=+0.53, before SELL=-1.79  TREND (buys after up)
-      LB  1000: recent_ret before BUY=+0.59, before SELL=-1.91  TREND (buys after up)
-      LB  5000: recent_ret before BUY=-0.21, before SELL=-1.60  NEUTRAL
-    
-    DONE
-    
+</details>
 
-### Mark 67 ??Underlying Accumulator
+<details><summary>Cell 13 Â· Output</summary>
 
+```text
+======================================================================
+Mark 49 Overview
+======================================================================
+  VELVETFRUIT_EXTRACT      : net=  -956  buy= 115@5247.71  sell=1071@5249.71
+
+Total trades: 122
+  As buyer:  17
+  As seller: 105
+
+======================================================================
+2. Counterparties
+======================================================================
+Buys from:
+  Mark 22: 89 units @ avg 5249.50
+  Mark 55: 26 units @ avg 5243.40
+
+Sells to:
+  Mark 22: 54 units @ avg 5244.14
+  Mark 55: 54 units @ avg 5242.44
+  Mark 67: 963 units @ avg 5250.89
+
+======================================================================
+3. Trade Timing & Price Position
+======================================================================
+Buys: 17 trades
+  Avg price: 5247.71, avg mid: 5249.21
+  Edge: +1.50 (positive = bought below mid)
+  Buys at bid: 94.1%
+  Buys at ask: 5.9%
+
+Sells: 105 trades
+  Avg price: 5249.71, avg mid: 5249.04
+  Edge: +0.67 (positive = sold above mid)
+  Sells at bid: 1.0%
+  Sells at ask: 99.0%
+
+======================================================================
+4. Cumulative Position Over Time
+======================================================================
+     global_ts   price  mid_price  signed_qty  cum_pos
+0         9400  5244.0     5243.5          -8       -8
+6       109000  5265.0     5264.5         -12      -60
+12      265400  5250.0     5249.0          -9      -93
+18      343400  5251.0     5250.5         -13     -157
+24      514100  5263.0     5264.5           7     -195
+30      713400  5269.0     5268.5         -13     -229
+36      887800  5252.0     5253.5           8     -271
+42     1112600  5257.0     5256.5         -10     -336
+48     1199400  5262.0     5261.5          -8     -393
+54     1323500  5269.0     5268.0         -14     -430
+60     1493000  5240.0     5239.5         -12     -478
+66     1720500  5237.0     5236.5         -11     -540
+72     1840900  5256.0     5255.5         -11     -575
+78     1912000  5276.0     5275.5          -9     -642
+84     2077300  5256.0     5255.5          -6     -678
+90     2254300  5239.0     5238.5         -15     -730
+96     2357500  5216.0     5215.5         -11     -759
+102    2653400  5252.0     5251.5          -9     -790
+108    2718600  5257.0     5256.5         -12     -857
+114    2843500  5238.0     5237.5          -7     -901
+120    2969100  5263.0     5262.5         -11     -941
+
+======================================================================
+5. Price Context at Trade Time
+======================================================================
+  LB    500: BUY @0.626  SELL @0.115  buys HIGH sells LOW
+  LB   1000: BUY @0.614  SELL @0.204  buys HIGH sells LOW
+  LB   5000: BUY @0.542  SELL @0.337  buys HIGH sells LOW
+  LB  10000: BUY @0.540  SELL @0.388  buys HIGH sells LOW
+  LB  50000: BUY @0.481  SELL @0.448  buys HIGH sells LOW
+
+======================================================================
+6. Forward Return After Mark 49 Trades
+======================================================================
+  +   100ts: BUY fwd=-1.26(win:12%)  SELL fwd=+1.90(price_down:2%)
+  +   500ts: BUY fwd=-1.82(win:18%)  SELL fwd=+1.82(price_down:13%)
+  +  1000ts: BUY fwd=-1.97(win:35%)  SELL fwd=+2.14(price_down:15%)
+  +  5000ts: BUY fwd=-0.56(win:35%)  SELL fwd=+1.99(price_down:39%)
+  + 10000ts: BUY fwd=-3.15(win:24%)  SELL fwd=+1.88(price_down:42%)
+  + 50000ts: BUY fwd=-7.81(win:38%)  SELL fwd=+1.27(price_down:48%)
+  +100000ts: BUY fwd=-3.06(win:31%)  SELL fwd=+0.73(price_down:50%)
+
+======================================================================
+7. Trade Pattern
+======================================================================
+  Time between trades: mean=24586 ts, median=16700 ts
+  Min gap: 0 ts, Max gap: 125300 ts
+
+  Qty per trade: mean=9.7, median=9
+  Qty distribution:
+quantity
+2      1
+3      3
+4      1
+5      7
+6      4
+7      7
+8     22
+9     17
+10    12
+11    12
+12    11
+13     7
+14    11
+15     7
+
+  Day 1: 40 trades, net=-304
+    Buys:  38 units @ 5251.83
+    Sells: 342 units @ 5249.56
+
+  Day 2: 43 trades, net=-360
+    Buys:  40 units @ 5253.00
+    Sells: 400 units @ 5256.43
+
+  Day 3: 39 trades, net=-292
+    Buys:  37 units @ 5236.40
+    Sells: 329 units @ 5242.56
+
+======================================================================
+8. Estimated PnL (FIFO)
+======================================================================
+  Total bought value: 603,473
+  Total sold value:   5,622,963
+  Net position:       -956
+  Last mid price:     5232.00
+  Mark-to-market PnL: +17,698
+  (= sold - bought + remaining_pos * last_price)
+
+======================================================================
+9. Trend vs Contrarian
+======================================================================
+  LB   500: recent_ret before BUY=+0.53, before SELL=-1.79  TREND (buys after up)
+  LB  1000: recent_ret before BUY=+0.59, before SELL=-1.91  TREND (buys after up)
+  LB  5000: recent_ret before BUY=-0.21, before SELL=-1.60  NEUTRAL
+
+DONE
+```
+
+</details>
+
+### Mark 67 â€” Underlying Accumulator
+
+<details><summary>Cell 15 Â· Python Â· 315 lines</summary>
 
 ```python
 """Mark 67 Analysis: Pure buyer - why? Tied to IV?"""
@@ -1516,13 +1625,13 @@ from scipy.stats import norm
 
 DAYS = [1, 2, 3]
 trades = pd.concat(
-    [pd.read_csv(f'trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
+    [pd.read_csv(f'../_source_data/trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
     ignore_index=True
 )
 trades['global_ts'] = (trades['day'] - 1) * 1_000_000 + trades['timestamp']
 
 prices = pd.concat(
-    [pd.read_csv(f'prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
+    [pd.read_csv(f'../_source_data/prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
     ignore_index=True
 )
 prices['global_ts'] = (prices['day'] - 1) * 1_000_000 + prices['timestamp']
@@ -1824,154 +1933,160 @@ Mark 67 = PURE ACCUMULATOR
   - Edge vs mid: {(buys['mid_price'] - buys['price']).mean():+.2f} (pays above mid)
   - MTM P&L: {mtm:+,.0f}
 """)
-
 ```
 
-    ======================================================================
-    Mark 67 Overview
-    ======================================================================
-      VELVETFRUIT_EXTRACT      : net= +1510  buy=1510@5249.28  sell=0
-    
-    Total: 165 trades, buyer=165, seller=0
-    
-    Buys from:
-      Mark 22: 546 units @ 5247.48
-      Mark 49: 963 units @ 5250.89
-      Mark 55: 1 units @ 5241.00
-    
-    ======================================================================
-    2. Trade Price vs Market
-    ======================================================================
-      Always buys: 165 trades
-      Avg buy price: 5249.28
-      Avg mid:       5248.48
-      Avg bid:       5247.67
-      Avg ask:       5249.30
-      Buys at ask:   99.4%
-      Buys at bid:   0.6%
-      Edge vs mid:   -0.80
-    
-    ======================================================================
-    3. Position Accumulation Pattern
-    ======================================================================
-         global_ts  day   price  mid_price  signed_qty  cum_pos
-    0        10400    1  5240.0     5239.5          12       12
-    8       109000    1  5265.0     5264.5          12       77
-    16      265400    1  5250.0     5249.0           9      150
-    24      343400    1  5251.0     5250.5          13      227
-    32      570200    1  5236.0     5235.0           7      299
-    40      703100    1  5249.0     5248.0           7      362
-    48      863300    1  5254.0     5253.5          12      431
-    56      985600    1  5252.0     5251.5          14      509
-    64     1134300    2  5255.0     5254.5           9      575
-    72     1258000    2  5271.0     5270.5          15      668
-    80     1424600    2  5232.0     5231.0           6      733
-    88     1547100    2  5237.0     5236.5          13      810
-    96     1700500    2  5264.0     5263.0          10      872
-    104    1798800    2  5241.0     5240.5          12      950
-    112    1914300    2  5280.0     5279.0           8     1036
-    120    2058300    3  5257.0     5256.0           6     1099
-    128    2130800    3  5247.0     5246.0           9     1167
-    136    2352000    3  5221.0     5220.0           9     1244
-    144    2588300    3  5216.0     5215.0           5     1320
-    152    2718600    3  5257.0     5256.5          12     1410
-    160    2911500    3  5253.0     5252.0          10     1465
-    
-      Day 1: 58 trades, qty=519, avg_px=5247.43
-    
-      Day 2: 61 trades, qty=567, avg_px=5257.39
-    
-      Day 3: 46 trades, qty=424, avg_px=5240.85
-    
-    ======================================================================
-    4. IV at Time of Mark 67 Trades
-    ======================================================================
-      ATM IV overall: mean=0.3116, std=0.0343
-    
-      IV at Mark 67 trade times:
-        Mean IV when Mark 67 buys:  0.3136
-        Median IV:                  0.3049
-    
-        Overall IV mean:   0.3116
-        Mark 67 trade IV:  0.3136
-        Difference:        +0.0020
-        Mark 67 buys when IV is HIGHER
-    
-    ======================================================================
-    5. Buy Quantity vs IV Level
-    ======================================================================
-      Q1(low): 31 trades, total qty=280, avg qty=9.0, avg IV=0.2767
-      Q2: 41 trades, total qty=374, avg qty=9.1, avg IV=0.2924
-      Q3: 57 trades, total qty=513, avg qty=9.0, avg IV=0.3156
-      Q4(high): 36 trades, total qty=343, avg qty=9.5, avg IV=0.3663
-    
-      Correlation(IV, buy_qty): 0.0527
-    
-    ======================================================================
-    6. IV Change After Mark 67 Buys
-    ======================================================================
-      +   500ts: IV change = -0.004662, IV goes UP: 3.0%
-      +  1000ts: IV change = -0.004841, IV goes UP: 1.8%
-      +  5000ts: IV change = -0.004736, IV goes UP: 1.2%
-      + 10000ts: IV change = -0.004439, IV goes UP: 3.0%
-      + 50000ts: IV change = -0.002877, IV goes UP: 13.6%
-    
-    ======================================================================
-    7. IV Change BEFORE Mark 67 Buys
-    ======================================================================
-      -   500ts: IV change before buy = +0.004691, IV was RISING: 98.2%
-      -  1000ts: IV change before buy = +0.004962, IV was RISING: 97.6%
-      -  5000ts: IV change before buy = +0.004920, IV was RISING: 98.2%
-      - 10000ts: IV change before buy = +0.005318, IV was RISING: 98.2%
-    
-    ======================================================================
-    8. Price Impact After Mark 67 Buys
-    ======================================================================
-      +   100ts: fwd_ret = +1.97, >0: 95.8%
-      +   500ts: fwd_ret = +1.95, >0: 83.0%
-      +  1000ts: fwd_ret = +2.24, >0: 75.8%
-      +  5000ts: fwd_ret = +1.92, >0: 58.8%
-      + 10000ts: fwd_ret = +1.54, >0: 54.5%
-      + 50000ts: fwd_ret = +1.71, >0: 52.5%
-      +100000ts: fwd_ret = -0.05, >0: 46.2%
-    
-    ======================================================================
-    9. Trade Timing Pattern
-    ======================================================================
-      Gap between trades: mean=18134, median=13850
-      Qty per trade: mean=9.2, min=1, max=15
-      Period 1/3: 55 trades, qty=486, ts_range=[10400, 949400]
-      Period 2/3: 55 trades, qty=524, ts_range=[984700, 1887900]
-      Period 3/3: 55 trades, qty=500, ts_range=[1902700, 2984300]
-    
-    ======================================================================
-    10. PnL Estimate
-    ======================================================================
-      Total cost:    7,926,450
-      Net position:  +1510
-      Last mid:      5232.00
-      MTM PnL:       -26,130
-      Avg cost basis: 5249.30 vs last 5232.00
-    
-    ======================================================================
-    SUMMARY
-    ======================================================================
-    
-    Mark 67 = PURE ACCUMULATOR
-      - Only buys VELVETFRUIT_EXTRACT, never sells
-      - Net +1510 units over 3 days
-      - Buys mainly from Mark 49 (963 units) and Mark 22 (546 units)
-      - Steady rate: ~500/day
-      - Buys at ask (99% of time)
-      - Edge vs mid: -0.80 (pays above mid)
-      - MTM PnL: -26,130
-    
-    
+</details>
+
+<details><summary>Cell 15 Â· Output</summary>
+
+```text
+======================================================================
+Mark 67 Overview
+======================================================================
+  VELVETFRUIT_EXTRACT      : net= +1510  buy=1510@5249.28  sell=0
+
+Total: 165 trades, buyer=165, seller=0
+
+Buys from:
+  Mark 22: 546 units @ 5247.48
+  Mark 49: 963 units @ 5250.89
+  Mark 55: 1 units @ 5241.00
+
+======================================================================
+2. Trade Price vs Market
+======================================================================
+  Always buys: 165 trades
+  Avg buy price: 5249.28
+  Avg mid:       5248.48
+  Avg bid:       5247.67
+  Avg ask:       5249.30
+  Buys at ask:   99.4%
+  Buys at bid:   0.6%
+  Edge vs mid:   -0.80
+
+======================================================================
+3. Position Accumulation Pattern
+======================================================================
+     global_ts  day   price  mid_price  signed_qty  cum_pos
+0        10400    1  5240.0     5239.5          12       12
+8       109000    1  5265.0     5264.5          12       77
+16      265400    1  5250.0     5249.0           9      150
+24      343400    1  5251.0     5250.5          13      227
+32      570200    1  5236.0     5235.0           7      299
+40      703100    1  5249.0     5248.0           7      362
+48      863300    1  5254.0     5253.5          12      431
+56      985600    1  5252.0     5251.5          14      509
+64     1134300    2  5255.0     5254.5           9      575
+72     1258000    2  5271.0     5270.5          15      668
+80     1424600    2  5232.0     5231.0           6      733
+88     1547100    2  5237.0     5236.5          13      810
+96     1700500    2  5264.0     5263.0          10      872
+104    1798800    2  5241.0     5240.5          12      950
+112    1914300    2  5280.0     5279.0           8     1036
+120    2058300    3  5257.0     5256.0           6     1099
+128    2130800    3  5247.0     5246.0           9     1167
+136    2352000    3  5221.0     5220.0           9     1244
+144    2588300    3  5216.0     5215.0           5     1320
+152    2718600    3  5257.0     5256.5          12     1410
+160    2911500    3  5253.0     5252.0          10     1465
+
+  Day 1: 58 trades, qty=519, avg_px=5247.43
+
+  Day 2: 61 trades, qty=567, avg_px=5257.39
+
+  Day 3: 46 trades, qty=424, avg_px=5240.85
+
+======================================================================
+4. IV at Time of Mark 67 Trades
+======================================================================
+  ATM IV overall: mean=0.3116, std=0.0343
+
+  IV at Mark 67 trade times:
+    Mean IV when Mark 67 buys:  0.3136
+    Median IV:                  0.3049
+
+    Overall IV mean:   0.3116
+    Mark 67 trade IV:  0.3136
+    Difference:        +0.0020
+    Mark 67 buys when IV is HIGHER
+
+======================================================================
+5. Buy Quantity vs IV Level
+======================================================================
+  Q1(low): 31 trades, total qty=280, avg qty=9.0, avg IV=0.2767
+  Q2: 41 trades, total qty=374, avg qty=9.1, avg IV=0.2924
+  Q3: 57 trades, total qty=513, avg qty=9.0, avg IV=0.3156
+  Q4(high): 36 trades, total qty=343, avg qty=9.5, avg IV=0.3663
+
+  Correlation(IV, buy_qty): 0.0527
+
+======================================================================
+6. IV Change After Mark 67 Buys
+======================================================================
+  +   500ts: IV change = -0.004662, IV goes UP: 3.0%
+  +  1000ts: IV change = -0.004841, IV goes UP: 1.8%
+  +  5000ts: IV change = -0.004736, IV goes UP: 1.2%
+  + 10000ts: IV change = -0.004439, IV goes UP: 3.0%
+  + 50000ts: IV change = -0.002877, IV goes UP: 13.6%
+
+======================================================================
+7. IV Change BEFORE Mark 67 Buys
+======================================================================
+  -   500ts: IV change before buy = +0.004691, IV was RISING: 98.2%
+  -  1000ts: IV change before buy = +0.004962, IV was RISING: 97.6%
+  -  5000ts: IV change before buy = +0.004920, IV was RISING: 98.2%
+  - 10000ts: IV change before buy = +0.005318, IV was RISING: 98.2%
+
+======================================================================
+8. Price Impact After Mark 67 Buys
+======================================================================
+  +   100ts: fwd_ret = +1.97, >0: 95.8%
+  +   500ts: fwd_ret = +1.95, >0: 83.0%
+  +  1000ts: fwd_ret = +2.24, >0: 75.8%
+  +  5000ts: fwd_ret = +1.92, >0: 58.8%
+  + 10000ts: fwd_ret = +1.54, >0: 54.5%
+  + 50000ts: fwd_ret = +1.71, >0: 52.5%
+  +100000ts: fwd_ret = -0.05, >0: 46.2%
+
+======================================================================
+9. Trade Timing Pattern
+======================================================================
+  Gap between trades: mean=18134, median=13850
+  Qty per trade: mean=9.2, min=1, max=15
+  Period 1/3: 55 trades, qty=486, ts_range=[10400, 949400]
+  Period 2/3: 55 trades, qty=524, ts_range=[984700, 1887900]
+  Period 3/3: 55 trades, qty=500, ts_range=[1902700, 2984300]
+
+======================================================================
+10. PnL Estimate
+======================================================================
+  Total cost:    7,926,450
+  Net position:  +1510
+  Last mid:      5232.00
+  MTM PnL:       -26,130
+  Avg cost basis: 5249.30 vs last 5232.00
+
+======================================================================
+SUMMARY
+======================================================================
+
+Mark 67 = PURE ACCUMULATOR
+  - Only buys VELVETFRUIT_EXTRACT, never sells
+  - Net +1510 units over 3 days
+  - Buys mainly from Mark 49 (963 units) and Mark 22 (546 units)
+  - Steady rate: ~500/day
+  - Buys at ask (99% of time)
+  - Edge vs mid: -0.80 (pays above mid)
+  - MTM PnL: -26,130
+```
+
+</details>
 
 ### Order Flow Visualization (Plotly)
 
 Mark 49 / Mark 67 trades overlaid on the underlying price time series.
 
+<details><summary>Cell 17 Â· Python Â· 230 lines</summary>
 
 ```python
 import numpy as np
@@ -2072,7 +2187,7 @@ def compute_payoffs(paths, instruments):
 # 2. Optimal portfolio (values from mc_optimizer.py run)
 # In practice: re-run optimizer; for visualization demo, use cached result.
 # Alternatively, import and call the optimizer function directly.
-# Here we focus on visualization ??hardcode known optimal vols or run quick optimization.
+# Here we focus on visualization â€” hardcode known optimal vols or run quick optimization.
 # ============================================================
 
 # Example optimal solution from the original run (approximate values)
@@ -2082,7 +2197,7 @@ def run_visualization(vols=None):
     print("Simulating paths and payoffs...")
     paths = simulate_paths(S0, ANNUAL_VOL, T_3W_YEARS, TOTAL_STEPS, NUM_PATHS)
     payoffs = compute_payoffs(paths, INSTRUMENTS)
-    
+
     # If vols unavailable: use fallback positions (e.g. short Chooser, long put)
     if vols is None:
         vols = {
@@ -2106,22 +2221,22 @@ def run_visualization(vols=None):
         if vol == 0: continue
         inst = INSTRUMENTS[name]
         raw_payoff = payoffs[name]
-        
+
         if inst["type"] == "underlying":
             if vol > 0:  portfolio_pnl += vol * (raw_payoff - (inst["ask"] - S0))
             else:        portfolio_pnl += abs(vol) * (-raw_payoff - (S0 - inst["bid"]))
         else:
             if vol > 0:  portfolio_pnl += vol * (raw_payoff - inst["ask"])
             else:        portfolio_pnl += abs(vol) * (inst["bid"] - raw_payoff)
-    
+
     # Apply contract size multiplier
     total_pnl = portfolio_pnl * CONTRACT_SIZE
     terminal_prices = paths[:, -1]
-    
+
     # Compute probability of loss
     prob_loss = np.mean(total_pnl < 0)
     expected_pnl = np.mean(total_pnl)
-    
+
     # --- Plotly Visualization ---
     fig = make_subplots(
         rows=2, cols=2,
@@ -2131,7 +2246,7 @@ def run_visualization(vols=None):
     )
 
     # 1. Payoff Profile (Scatter)
-    # 10k paths is too many for Plotly ??sample 5,000
+    # 10k paths is too many for Plotly â€” sample 5,000
     sample_idx = np.random.choice(len(terminal_prices), 5000, replace=False)
     fig.add_trace(
         go.Scatter(
@@ -2144,7 +2259,7 @@ def run_visualization(vols=None):
         ),
         row=1, col=1
     )
-    
+
     # Zero line (break-even)
     fig.add_hline(y=0, line_dash="dash", line_color="red", row=1, col=1)
 
@@ -2174,7 +2289,7 @@ def run_visualization(vols=None):
         row=2, col=2
     )
     fig.add_vline(x=0, line_dash="dot", line_color="black", row=2, col=2)
-    fig.add_hline(y=prob_loss, line_dash="dash", line_color="orange", row=2, col=2, 
+    fig.add_hline(y=prob_loss, line_dash="dash", line_color="orange", row=2, col=2,
                   annotation_text=f"Prob of Loss: {prob_loss*100:.1f}%")
 
     # Set layout
@@ -2184,13 +2299,13 @@ def run_visualization(vols=None):
         height=900,
         showlegend=False
     )
-    
+
     fig.update_xaxes(title_text="Terminal Price (S_T)", row=1, col=1)
     fig.update_yaxes(title_text="Total PnL ($)", row=1, col=1)
-    
+
     fig.update_xaxes(title_text="PnL ($)", row=2, col=1)
     fig.update_yaxes(title_text="Frequency", row=2, col=1)
-    
+
     fig.update_xaxes(title_text="PnL ($)", row=2, col=2)
     fig.update_yaxes(title_text="Cumulative Probability", row=2, col=2)
 
@@ -2204,18 +2319,27 @@ if __name__ == "__main__":
     # Example: final_vols = {"AETHER_chooser": -50, "AETHER_put_35_3w": 50, ...}
     # Using run_visualization() default values for demo purposes.
     run_visualization()
-
 ```
 
-    Simulating paths and payoffs...
-    Visualization saved to portfolio_analysis.html
-    
+</details>
+
+<details><summary>Cell 17 Â· Output</summary>
+
+```text
+Simulating paths and payoffs...
+Visualization saved to portfolio_analysis.html
+```
+
+</details>
+
+<a name="part-18"></a>
 
 ## 1-2. Delta Hedging & Arbitrage Screening
 
-**Hypothesis:** Which Mark maintains a delta-neutral position?  
-**Conclusion:** All Marks show persistent upward delta bias ??no delta-hedging bot confirmed.
+**Hypothesis:** Which Mark maintains a delta-neutral position?<br>
+**Conclusion:** All Marks show persistent upward delta bias â€” no delta-hedging bot confirmed.
 
+<details><summary>Cell 19 Â· Python Â· 207 lines</summary>
 
 ```python
 # === IV Time Series + Trade Markers per Option ===
@@ -2229,7 +2353,7 @@ option_strikes = {
     'VEV_5400': 5400, 'VEV_5500': 5500, 'VEV_6000': 6000, 'VEV_6500': 6500,
 }
 
-# ?€?€?€ BS helpers (vectorized) ?€?€?€
+# â”€â”€â”€ BS helpers (vectorized) â”€â”€â”€
 def _bs_call_price_vec(S, K, T, sigma):
     S, T, sigma = np.asarray(S, float), np.asarray(T, float), np.asarray(sigma, float)
     result = np.maximum(S - K, 0.0)
@@ -2262,7 +2386,7 @@ def _calc_iv_bisection(S, K, T, C, tol=1e-5, max_iter=100):
     sigma[valid] = (L + H) / 2.0
     return sigma
 
-# ?€?€?€ 1. Build IV surface ?€?€?€
+# â”€â”€â”€ 1. Build IV surface â”€â”€â”€
 print("Computing IV for each option (bisection, r=0)...")
 und_px = prices[prices['product'] == 'VELVETFRUIT_EXTRACT'][['global_ts', 'mid_price']].copy()
 und_px = und_px.rename(columns={'mid_price': 'S'}).sort_values('global_ts')
@@ -2286,7 +2410,7 @@ for sym, K in option_strikes.items():
     else:
         print(f"  {sym} (K={K}): IV = N/A")
 
-# ?€?€?€ 2. Realized Volatility ?€?€?€
+# â”€â”€â”€ 2. Realized Volatility â”€â”€â”€
 print("Computing realized volatility...")
 und_ts = prices[prices['product'] == 'VELVETFRUIT_EXTRACT'][['global_ts', 'mid_price']].copy()
 und_ts = und_ts.sort_values('global_ts')
@@ -2297,7 +2421,7 @@ und_ts['rvol'] = und_ts['log_ret'].rolling(RV_WINDOW).std() * np.sqrt(10000 * AN
 rvol_data = und_ts[['global_ts', 'rvol']].dropna()
 print(f"  RVol mean={rvol_data['rvol'].mean():.4f}, std={rvol_data['rvol'].std():.4f}")
 
-# ?€?€?€ 3. For each option, merge IV to trades ?€?€?€
+# â”€â”€â”€ 3. For each option, merge IV to trades â”€â”€â”€
 vev_trades = trades[trades['symbol'].isin(option_strikes.keys())].copy()
 all_trade_names = sorted(set(vev_trades['buyer'].unique()) | set(vev_trades['seller'].unique()))
 print(f"\nTraders in options: {all_trade_names}")
@@ -2308,7 +2432,7 @@ vev_trades = pd.merge_asof(
     iv_lookup.sort_values('global_ts'),
     on='global_ts', direction='nearest')
 
-# ?€?€?€ 4. Build chart ?€?€?€
+# â”€â”€â”€ 4. Build chart â”€â”€â”€
 COLORS = [
     '#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd',
     '#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf',
@@ -2400,7 +2524,7 @@ for i, sym in enumerate(iv_symbols, 1):
         ), row=i, col=1)
         trace_meta.append(name)
 
-# ?€?€?€ Dropdown filter ?€?€?€
+# â”€â”€â”€ Dropdown filter â”€â”€â”€
 num_traces = len(trace_meta)
 buttons = [dict(label='Show All', method='update', args=[{'visible': [True] * num_traces}])]
 for name in all_trade_names:
@@ -2425,32 +2549,45 @@ for i in range(1, n + 1):
 fig.update_xaxes(title_text='Global Timestamp', row=n, col=1)
 fig.show()
 print("Done. Use dropdown (top-right) to filter by participant.")
-
 ```
 
-    Computing IV for each option (bisection, r=0)...
-      VEV_5000 (K=5000): IV mean=0.3090, range=[0.2097, 0.4871]
-      VEV_5100 (K=5100): IV mean=0.3021, range=[0.2549, 0.4140]
-      VEV_5200 (K=5200): IV mean=0.3090, range=[0.2630, 0.4091]
-      VEV_5300 (K=5300): IV mean=0.3141, range=[0.2628, 0.4095]
-      VEV_5400 (K=5400): IV mean=0.2944, range=[0.2495, 0.3870]
-      VEV_5500 (K=5500): IV mean=0.3162, range=[0.2717, 0.4183]
-      VEV_6000 (K=6000): IV mean=0.5560, range=[0.4095, 0.8502]
-      VEV_6500 (K=6500): IV mean=0.8411, range=[0.6269, 1.2772]
-    Computing realized volatility...
-      RVol mean=0.3436, std=0.0084
-    
-    Traders in options: ['Mark 01', 'Mark 14', 'Mark 22', 'Mark 38']
-    
+</details>
 
+<details><summary>Cell 19 Â· Output</summary>
 
+```text
+Computing IV for each option (bisection, r=0)...
+  VEV_5000 (K=5000): IV mean=0.3090, range=[0.2097, 0.4871]
+  VEV_5100 (K=5100): IV mean=0.3021, range=[0.2549, 0.4140]
+  VEV_5200 (K=5200): IV mean=0.3090, range=[0.2630, 0.4091]
+  VEV_5300 (K=5300): IV mean=0.3141, range=[0.2628, 0.4095]
+  VEV_5400 (K=5400): IV mean=0.2944, range=[0.2495, 0.3870]
+  VEV_5500 (K=5500): IV mean=0.3162, range=[0.2717, 0.4183]
+  VEV_6000 (K=6000): IV mean=0.5560, range=[0.4095, 0.8502]
+  VEV_6500 (K=6500): IV mean=0.8411, range=[0.6269, 1.2772]
+Computing realized volatility...
+  RVol mean=0.3436, std=0.0084
 
-    Done. Use dropdown (top-right) to filter by participant.
-    
+Traders in options: ['Mark 01', 'Mark 14', 'Mark 22', 'Mark 38']
+```
 
-## 1-3. Wing Model ??IV Fair Value & Arbitrage Screening
+</details>
 
+*Interactive Plotly output in [cell 19 of the notebook](research_code.ipynb).*
 
+<details><summary>Cell 19 Â· Output</summary>
+
+```text
+Done. Use dropdown (top-right) to filter by participant.
+```
+
+</details>
+
+<a name="part-20"></a>
+
+## 1-3. Wing Model â€” IV Fair Value & Arbitrage Screening
+
+<details><summary>Cell 21 Â· Python Â· 255 lines</summary>
 
 ```python
 # === ORC Wing Model: IV Fair Value + Residual Analysis ===
@@ -2465,7 +2602,7 @@ option_strikes = {
     'VEV_5300': 5300, 'VEV_5400': 5400, 'VEV_5500': 5500,
 }
 
-# ?€?€?€ BS + IV ?€?€?€
+# â”€â”€â”€ BS + IV â”€â”€â”€
 def _bs_call_vec(S, K, T, sigma):
     S, T, sigma = np.asarray(S, float), np.asarray(T, float), np.asarray(sigma, float)
     result = np.maximum(S - K, 0.0)
@@ -2490,7 +2627,7 @@ def _iv_bisect(S, K, T, C, tol=1e-5):
     sig[ok] = (L+H)/2
     return sig
 
-# ?€?€?€ Wing Model ?€?€?€
+# â”€â”€â”€ Wing Model â”€â”€â”€
 def wing_model(x, params):
     """sigma(x) = atm + rho*x + pc*min(x,0)^2 + cc*max(x,0)^2"""
     atm, rho, pc, cc = params
@@ -2505,7 +2642,7 @@ def fit_wing(x, iv, init=None):
     except: pass
     return None
 
-# ?€?€?€ 1. Build IV surface ?€?€?€
+# â”€â”€â”€ 1. Build IV surface â”€â”€â”€
 print("1. Computing IV (bisection, r=0)...")
 und_px = prices[prices['product']=='VELVETFRUIT_EXTRACT'][['global_ts','mid_price']].copy()
 und_px = und_px.rename(columns={'mid_price':'S'}).sort_values('global_ts')
@@ -2519,7 +2656,7 @@ strikes = list(option_strikes.values())
 for sym, K in option_strikes.items():
     iv_sf[f'iv_{sym}'] = _iv_bisect(iv_sf['S'].values, K, iv_sf['T'].values, iv_sf[f'C_{sym}'].values)
 
-# ?€?€?€ 2. Fit Wing every 10 rows ?€?€?€
+# â”€â”€â”€ 2. Fit Wing every 10 rows â”€â”€â”€
 print("2. Fitting ORC Wing Model...")
 n = len(iv_sf); S_arr = iv_sf['S'].values
 wp = np.full((n,4), np.nan)
@@ -2550,14 +2687,14 @@ for sym in syms:
 iv_sf['w_atm'], iv_sf['w_rho'] = wp[:,0], wp[:,1]
 iv_sf['w_pc'], iv_sf['w_cc'] = wp[:,2], wp[:,3]
 
-# ?€?€?€ 3. Print residual stats ?€?€?€
+# â”€â”€â”€ 3. Print residual stats â”€â”€â”€
 print("\n=== Wing Residual Stats ===")
 for sym in syms:
     r = iv_sf[f'wr_{sym}'].dropna()
     if len(r)>0:
         print(f"  {sym}: mean={r.mean():+.6f} std={r.std():.6f} |mean|/std={abs(r.mean())/r.std():.2f}")
 
-# ?€?€?€ 4. Per-Mark analysis ?€?€?€
+# â”€â”€â”€ 4. Per-Mark analysis â”€â”€â”€
 print("\n=== Per-Mark Wing Residual ===")
 vev_t = trades[trades['symbol'].isin(syms)].copy()
 rc = ['global_ts'] + [f'wr_{s}' for s in syms]
@@ -2584,7 +2721,7 @@ for mk in marks:
             if side=='RICH' and z<-0.5: tag = 'CHEAP'
             print(f"    {sym} {label}({len(ss):3d}x): z={z:+.2f} [{tag}]")
 
-# ?€?€?€ 5. Plotly: IV + Wing Fair + Residual + Trade Markers ?€?€?€
+# â”€â”€â”€ 5. Plotly: IV + Wing Fair + Residual + Trade Markers â”€â”€â”€
 COLORS = ['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd',
           '#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf']
 name_color = {n: COLORS[i%len(COLORS)] for i, n in enumerate(marks)}
@@ -2708,71 +2845,85 @@ fig.update_layout(
 fig.update_xaxes(title_text='Global Timestamp', row=n_opt*2, col=1)
 fig.show()
 print("Done. Red dotted = +1 std (RICH), Green dotted = -1 std (CHEAP)")
-
 ```
 
-    1. Computing IV (bisection, r=0)...
-    2. Fitting ORC Wing Model...
-    
-    === Wing Residual Stats ===
-      VEV_5000: mean=-0.000054 std=0.014381 |mean|/std=0.00
-      VEV_5100: mean=-0.004266 std=0.006987 |mean|/std=0.61
-      VEV_5200: mean=+0.004221 std=0.003925 |mean|/std=1.08
-      VEV_5300: mean=+0.009425 std=0.003026 |mean|/std=3.11
-      VEV_5400: mean=-0.012787 std=0.004253 |mean|/std=3.01
-      VEV_5500: mean=+0.003805 std=0.004249 |mean|/std=0.90
-    
-    === Per-Mark Wing Residual ===
-    
-      Mark 01
-        VEV_5200 BUY( 11x): z=+1.14 [RICH]
-        VEV_5300 BUY(132x): z=+3.31 [RICH]
-        VEV_5400 BUY(263x): z=-2.98 [CHEAP]
-        VEV_5500 BUY(299x): z=+0.78 [RICH]
-    
-      Mark 14
-        VEV_5200 BUY( 33x): z=+1.35 [RICH]
-        VEV_5300 BUY( 30x): z=+3.56 [RICH]
-        VEV_5400 BUY( 13x): z=-2.45 [CHEAP]
-        VEV_5500 BUY(  7x): z=+1.58 [RICH]
-    
-      Mark 22
-        VEV_5000 BUY(  1x): z=+1.44 [RICH]
-        VEV_5000 SELL(  2x): z=-1.94 [CHEAP]
-        VEV_5100 BUY(  1x): z=+0.11 [FAIR]
-        VEV_5100 SELL(  2x): z=-1.75 [CHEAP]
-        VEV_5200 BUY(  1x): z=-0.46 [FAIR]
-        VEV_5200 SELL( 46x): z=+1.24 [RICH]
-        VEV_5300 BUY(  1x): z=+3.25 [RICH]
-        VEV_5300 SELL(163x): z=+3.34 [RICH]
-        VEV_5400 SELL(276x): z=-2.96 [CHEAP]
-        VEV_5500 SELL(306x): z=+0.80 [RICH]
-    
-      Mark 38
-        VEV_5000 BUY(  2x): z=-1.94 [CHEAP]
-        VEV_5000 SELL(  1x): z=+1.44 [RICH]
-        VEV_5100 BUY(  2x): z=-1.75 [CHEAP]
-        VEV_5100 SELL(  1x): z=+0.11 [FAIR]
-        VEV_5200 BUY(  2x): z=+0.12 [FAIR]
-        VEV_5200 SELL(  1x): z=-0.46 [FAIR]
-        VEV_5300 BUY(  1x): z=+0.56 [RICH]
-        VEV_5300 SELL(  1x): z=+3.25 [RICH]
-    
+</details>
 
+<details><summary>Cell 21 Â· Output</summary>
 
+```text
+1. Computing IV (bisection, r=0)...
+2. Fitting ORC Wing Model...
 
-    Done. Red dotted = +1 std (RICH), Green dotted = -1 std (CHEAP)
-    
+=== Wing Residual Stats ===
+  VEV_5000: mean=-0.000054 std=0.014381 |mean|/std=0.00
+  VEV_5100: mean=-0.004266 std=0.006987 |mean|/std=0.61
+  VEV_5200: mean=+0.004221 std=0.003925 |mean|/std=1.08
+  VEV_5300: mean=+0.009425 std=0.003026 |mean|/std=3.11
+  VEV_5400: mean=-0.012787 std=0.004253 |mean|/std=3.01
+  VEV_5500: mean=+0.003805 std=0.004249 |mean|/std=0.90
 
-## 1-4. IV Term Structure Signal ??Log-Moneyness Mean Reversion
+=== Per-Mark Wing Residual ===
 
-**Key insight:** IV rises as TTM decreases ??log(K/S) clusters near strikes.
+  Mark 01
+    VEV_5200 BUY( 11x): z=+1.14 [RICH]
+    VEV_5300 BUY(132x): z=+3.31 [RICH]
+    VEV_5400 BUY(263x): z=-2.98 [CHEAP]
+    VEV_5500 BUY(299x): z=+0.78 [RICH]
+
+  Mark 14
+    VEV_5200 BUY( 33x): z=+1.35 [RICH]
+    VEV_5300 BUY( 30x): z=+3.56 [RICH]
+    VEV_5400 BUY( 13x): z=-2.45 [CHEAP]
+    VEV_5500 BUY(  7x): z=+1.58 [RICH]
+
+  Mark 22
+    VEV_5000 BUY(  1x): z=+1.44 [RICH]
+    VEV_5000 SELL(  2x): z=-1.94 [CHEAP]
+    VEV_5100 BUY(  1x): z=+0.11 [FAIR]
+    VEV_5100 SELL(  2x): z=-1.75 [CHEAP]
+    VEV_5200 BUY(  1x): z=-0.46 [FAIR]
+    VEV_5200 SELL( 46x): z=+1.24 [RICH]
+    VEV_5300 BUY(  1x): z=+3.25 [RICH]
+    VEV_5300 SELL(163x): z=+3.34 [RICH]
+    VEV_5400 SELL(276x): z=-2.96 [CHEAP]
+    VEV_5500 SELL(306x): z=+0.80 [RICH]
+
+  Mark 38
+    VEV_5000 BUY(  2x): z=-1.94 [CHEAP]
+    VEV_5000 SELL(  1x): z=+1.44 [RICH]
+    VEV_5100 BUY(  2x): z=-1.75 [CHEAP]
+    VEV_5100 SELL(  1x): z=+0.11 [FAIR]
+    VEV_5200 BUY(  2x): z=+0.12 [FAIR]
+    VEV_5200 SELL(  1x): z=-0.46 [FAIR]
+    VEV_5300 BUY(  1x): z=+0.56 [RICH]
+    VEV_5300 SELL(  1x): z=+3.25 [RICH]
+```
+
+</details>
+
+*Interactive Plotly output in [cell 21 of the notebook](research_code.ipynb).*
+
+<details><summary>Cell 21 Â· Output</summary>
+
+```text
+Done. Red dotted = +1 std (RICH), Green dotted = -1 std (CHEAP)
+```
+
+</details>
+
+<a name="part-22"></a>
+
+## 1-4. IV Term Structure Signal â€” Log-Moneyness Mean Reversion
+
+**Key insight:** IV rises as TTM decreases â†’ log(K/S) clusters near strikes.
 
 $$d_2 = \frac{\ln(S/K) - \frac{1}{2}\sigma^2(T-t)}{\sigma\sqrt{T-t}}$$
 
-As denominator ???T?’t) shrinks ??rising IV implies log-moneyness is held constant.  
-**Signal:** Mean-reversion trades when log-moneyness exits p20/p80 band ??**~60% P&L improvement**
+As denominator Ïƒâˆš(Tâˆ’t) shrinks â†’ rising IV implies log-moneyness is held constant.<br>
+**Signal:** Mean-reversion trades when log-moneyness exits p20/p80 band â†’ **~60% P&L improvement**
 
+<details><summary>Cell 23 Â· Python Â· 212 lines</summary>
 
 ```python
 """
@@ -2785,13 +2936,13 @@ from scipy.stats import norm
 
 DAYS = [1, 2, 3]
 trades = pd.concat(
-    [pd.read_csv(f'trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
+    [pd.read_csv(f'../_source_data/trades_round_4_day_{d}.csv', delimiter=';').assign(day=d) for d in DAYS],
     ignore_index=True
 )
 trades['global_ts'] = (trades['day'] - 1) * 1_000_000 + trades['timestamp']
 
 prices = pd.concat(
-    [pd.read_csv(f'prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
+    [pd.read_csv(f'../_source_data/prices_round_4_day_{d}.csv', delimiter=';') for d in DAYS],
     ignore_index=True
 )
 prices['global_ts'] = (prices['day'] - 1) * 1_000_000 + prices['timestamp']
@@ -2876,7 +3027,7 @@ T0 = 4 / ANNUAL_DAYS  # 4 days to expiry
 # From our bisection: ATM IV ~ 0.30
 for sigma in [0.25, 0.30, 0.35]:
     print(f"\n  Assuming sigma = {sigma:.2f}:")
-    for K, sym in [(5000, 'VEV_5000'), (5200, 'VEV_5200'), (5300, 'VEV_5300'), 
+    for K, sym in [(5000, 'VEV_5000'), (5200, 'VEV_5200'), (5300, 'VEV_5300'),
                     (5400, 'VEV_5400'), (5500, 'VEV_5500'), (6000, 'VEV_6000'), (6500, 'VEV_6500')]:
         theo = bs_call(S0, K, T0, sigma)
         # Market price
@@ -2987,168 +3138,176 @@ for lag in [1, 5, 10, 50, 100]:
           f"{'MEAN REVERTING' if corr < -0.05 else 'TRENDING' if corr > 0.05 else 'RANDOM'}")
 
 print("\nDONE")
-
 ```
 
-    ======================================================================
-    1. SPREAD ANALYSIS PER PRODUCT
-    ======================================================================
-      VELVETFRUIT_EXTRACT      : spread mean=4.98, median=5.00, bid_vol=37.8, ask_vol=37.7
-      HYDROGEL_PACK            : spread mean=15.73, median=16.00, bid_vol=12.4, ask_vol=12.4
-      VEV_4000                 : spread mean=20.75, median=21.00, bid_vol=10.9, ask_vol=10.9
-      VEV_5000                 : spread mean=5.96, median=6.00, bid_vol=15.5, ask_vol=15.7
-      VEV_5200                 : spread mean=2.76, median=3.00, bid_vol=22.8, ask_vol=22.8
-      VEV_5300                 : spread mean=1.97, median=2.00, bid_vol=20.5, ask_vol=20.5
-      VEV_5400                 : spread mean=1.30, median=1.00, bid_vol=21.9, ask_vol=21.9
-      VEV_5500                 : spread mean=1.11, median=1.00, bid_vol=22.3, ask_vol=22.3
-    
-    ======================================================================
-    2. TRADE FLOW MAP (qty by buyer->seller)
-    ======================================================================
-    
-      VELVETFRUIT_EXTRACT:
-        Mark 55    -> Mark 14   :  1763
-        Mark 14    -> Mark 55   :  1761
-        Mark 01    -> Mark 55   :  1417
-        Mark 55    -> Mark 01   :  1375
-        Mark 67    -> Mark 49   :   963
-    
-      VEV_4000:
-        Mark 14    -> Mark 38   :   458
-        Mark 38    -> Mark 14   :   412
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     3
-    
-      VEV_4500:
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     3
-    
-      VEV_5000:
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     3
-    
-      VEV_5100:
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     3
-    
-      VEV_5200:
-        Mark 14    -> Mark 22   :   122
-        Mark 01    -> Mark 22   :    34
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     3
-    
-      VEV_5300:
-        Mark 01    -> Mark 22   :   439
-        Mark 14    -> Mark 22   :   105
-        Mark 22    -> Mark 38   :     3
-        Mark 38    -> Mark 22   :     1
-    
-      VEV_5400:
-        Mark 01    -> Mark 22   :   911
-        Mark 14    -> Mark 22   :    48
-    
-      VEV_5500:
-        Mark 01    -> Mark 22   :  1042
-        Mark 14    -> Mark 22   :    27
-    
-      VEV_6000:
-        Mark 01    -> Mark 22   :  1105
-    
-      VEV_6500:
-        Mark 01    -> Mark 22   :  1105
-    
-    ======================================================================
-    3. MARK 22 SELL PRICE vs MID-PRICE (can we buy cheaper?)
-    ======================================================================
-      Mark 22 sell trades: 101
-      Avg sell price: 5248.86
-      Avg mid at time: 5248.15
-      Avg bid at time: 5247.10
-      Avg ask at time: 5249.21
-      Mark 22 sells at: mid +0.71
-      Who buys from Mark 22 (underlying)?
-        Mark 49: 89 units, avg price 5249.50
-        Mark 55: 62 units, avg price 5255.71
-        Mark 67: 546 units, avg price 5247.48
-    
-    ======================================================================
-    4. OPTION MISPRICING ANALYSIS
-    ======================================================================
-    
-      Assuming sigma = 0.25:
-        VEV_5000: theo= 254.22, market= 251.00, diff=  -3.22
-        VEV_5200: theo=  93.66, market=  95.50, diff=  +1.84
-        VEV_5300: theo=  44.26, market=  47.00, diff=  +2.74
-        VEV_5400: theo=  17.02, market=  16.50, diff=  -0.52
-        VEV_5500: theo=   5.23, market=   7.50, diff=  +2.27
-        VEV_6000: theo=   0.00, market=   0.50, diff=  +0.50
-        VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
-    
-      Assuming sigma = 0.30:
-        VEV_5000: theo= 258.99, market= 251.00, diff=  -7.99
-        VEV_5200: theo= 106.29, market=  95.50, diff= -10.79
-        VEV_5300: theo=  57.02, market=  47.00, diff= -10.02
-        VEV_5400: theo=  26.61, market=  16.50, diff= -10.11
-        VEV_5500: theo=  10.69, market=   7.50, diff=  -3.19
-        VEV_6000: theo=   0.01, market=   0.50, diff=  +0.49
-        VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
-    
-      Assuming sigma = 0.35:
-        VEV_5000: theo= 265.30, market= 251.00, diff= -14.30
-        VEV_5200: theo= 119.06, market=  95.50, diff= -23.56
-        VEV_5300: theo=  69.92, market=  47.00, diff= -22.92
-        VEV_5400: theo=  37.15, market=  16.50, diff= -20.65
-        VEV_5500: theo=  17.76, market=   7.50, diff= -10.26
-        VEV_6000: theo=   0.09, market=   0.50, diff=  +0.41
-        VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
-    
-    ======================================================================
-    5. MARK 49, 55, 67 BEHAVIOR
-    ======================================================================
-    
-      Mark 49 (122 trades):
-        VELVETFRUIT_EXTRACT      : net= -956  buy= 115@ 5247.71  sell=1071@ 5249.71
-    
-      Mark 55 (1198 trades):
-        VELVETFRUIT_EXTRACT      : net=  -43  buy=3254@ 5250.17  sell=3297@ 5244.95
-    
-      Mark 67 (165 trades):
-        VELVETFRUIT_EXTRACT      : net=+1510  buy=1510@ 5249.28  sell=   0@    0.00
-    
-    ======================================================================
-    6. MARK 38 COUNTERPARTY EDGE
-    ======================================================================
-      HYDROGEL_PACK:
-        Mark 38 buys 2065 units @ avg 10000.46
-        Mark 38 sells 2031 units @ avg 9988.09
-        Round-trip edge: 12.37 per unit
-        Max round-trip volume: 2031
-        Estimated profit: 25114
-    
-      VEV_4000:
-        Mark 38 buys 415 units @ avg 1256.84
-        Mark 38 sells 461 units @ avg 1237.66
-        Round-trip edge: 19.18 per unit
-        Estimated profit: 7960
-    
-    ======================================================================
-    7. MARK 01 OPTION BUYING PATTERN
-    ======================================================================
-      VEV_5300: Mark01 buys @ 35.89, ask=37.70, bid=35.89, mid=36.80
-      VEV_5400: Mark01 buys @ 11.09, ask=12.28, bid=11.09, mid=11.69
-      VEV_5500: Mark01 buys @ 3.85, ask=4.90, bid=3.85, mid=4.38
-    
-    ======================================================================
-    8. UNDERLYING MEAN REVERSION
-    ======================================================================
-      Lag   1 ticks: autocorr(ret, fwd_ret) = -0.1602  MEAN REVERTING
-      Lag   5 ticks: autocorr(ret, fwd_ret) = -0.0446  RANDOM
-      Lag  10 ticks: autocorr(ret, fwd_ret) = -0.0003  RANDOM
-      Lag  50 ticks: autocorr(ret, fwd_ret) = -0.0816  MEAN REVERTING
-      Lag 100 ticks: autocorr(ret, fwd_ret) = -0.0134  RANDOM
-    
-    DONE
-    
+</details>
+
+<details><summary>Cell 23 Â· Output</summary>
+
+```text
+======================================================================
+1. SPREAD ANALYSIS PER PRODUCT
+======================================================================
+  VELVETFRUIT_EXTRACT      : spread mean=4.98, median=5.00, bid_vol=37.8, ask_vol=37.7
+  HYDROGEL_PACK            : spread mean=15.73, median=16.00, bid_vol=12.4, ask_vol=12.4
+  VEV_4000                 : spread mean=20.75, median=21.00, bid_vol=10.9, ask_vol=10.9
+  VEV_5000                 : spread mean=5.96, median=6.00, bid_vol=15.5, ask_vol=15.7
+  VEV_5200                 : spread mean=2.76, median=3.00, bid_vol=22.8, ask_vol=22.8
+  VEV_5300                 : spread mean=1.97, median=2.00, bid_vol=20.5, ask_vol=20.5
+  VEV_5400                 : spread mean=1.30, median=1.00, bid_vol=21.9, ask_vol=21.9
+  VEV_5500                 : spread mean=1.11, median=1.00, bid_vol=22.3, ask_vol=22.3
+
+======================================================================
+2. TRADE FLOW MAP (qty by buyer->seller)
+======================================================================
+
+  VELVETFRUIT_EXTRACT:
+    Mark 55    -> Mark 14   :  1763
+    Mark 14    -> Mark 55   :  1761
+    Mark 01    -> Mark 55   :  1417
+    Mark 55    -> Mark 01   :  1375
+    Mark 67    -> Mark 49   :   963
+
+  VEV_4000:
+    Mark 14    -> Mark 38   :   458
+    Mark 38    -> Mark 14   :   412
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     3
+
+  VEV_4500:
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     3
+
+  VEV_5000:
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     3
+
+  VEV_5100:
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     3
+
+  VEV_5200:
+    Mark 14    -> Mark 22   :   122
+    Mark 01    -> Mark 22   :    34
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     3
+
+  VEV_5300:
+    Mark 01    -> Mark 22   :   439
+    Mark 14    -> Mark 22   :   105
+    Mark 22    -> Mark 38   :     3
+    Mark 38    -> Mark 22   :     1
+
+  VEV_5400:
+    Mark 01    -> Mark 22   :   911
+    Mark 14    -> Mark 22   :    48
+
+  VEV_5500:
+    Mark 01    -> Mark 22   :  1042
+    Mark 14    -> Mark 22   :    27
+
+  VEV_6000:
+    Mark 01    -> Mark 22   :  1105
+
+  VEV_6500:
+    Mark 01    -> Mark 22   :  1105
+
+======================================================================
+3. MARK 22 SELL PRICE vs MID-PRICE (can we buy cheaper?)
+======================================================================
+  Mark 22 sell trades: 101
+  Avg sell price: 5248.86
+  Avg mid at time: 5248.15
+  Avg bid at time: 5247.10
+  Avg ask at time: 5249.21
+  Mark 22 sells at: mid +0.71
+  Who buys from Mark 22 (underlying)?
+    Mark 49: 89 units, avg price 5249.50
+    Mark 55: 62 units, avg price 5255.71
+    Mark 67: 546 units, avg price 5247.48
+
+======================================================================
+4. OPTION MISPRICING ANALYSIS
+======================================================================
+
+  Assuming sigma = 0.25:
+    VEV_5000: theo= 254.22, market= 251.00, diff=  -3.22
+    VEV_5200: theo=  93.66, market=  95.50, diff=  +1.84
+    VEV_5300: theo=  44.26, market=  47.00, diff=  +2.74
+    VEV_5400: theo=  17.02, market=  16.50, diff=  -0.52
+    VEV_5500: theo=   5.23, market=   7.50, diff=  +2.27
+    VEV_6000: theo=   0.00, market=   0.50, diff=  +0.50
+    VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
+
+  Assuming sigma = 0.30:
+    VEV_5000: theo= 258.99, market= 251.00, diff=  -7.99
+    VEV_5200: theo= 106.29, market=  95.50, diff= -10.79
+    VEV_5300: theo=  57.02, market=  47.00, diff= -10.02
+    VEV_5400: theo=  26.61, market=  16.50, diff= -10.11
+    VEV_5500: theo=  10.69, market=   7.50, diff=  -3.19
+    VEV_6000: theo=   0.01, market=   0.50, diff=  +0.49
+    VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
+
+  Assuming sigma = 0.35:
+    VEV_5000: theo= 265.30, market= 251.00, diff= -14.30
+    VEV_5200: theo= 119.06, market=  95.50, diff= -23.56
+    VEV_5300: theo=  69.92, market=  47.00, diff= -22.92
+    VEV_5400: theo=  37.15, market=  16.50, diff= -20.65
+    VEV_5500: theo=  17.76, market=   7.50, diff= -10.26
+    VEV_6000: theo=   0.09, market=   0.50, diff=  +0.41
+    VEV_6500: theo=   0.00, market=   0.50, diff=  +0.50
+
+======================================================================
+5. MARK 49, 55, 67 BEHAVIOR
+======================================================================
+
+  Mark 49 (122 trades):
+    VELVETFRUIT_EXTRACT      : net= -956  buy= 115@ 5247.71  sell=1071@ 5249.71
+
+  Mark 55 (1198 trades):
+    VELVETFRUIT_EXTRACT      : net=  -43  buy=3254@ 5250.17  sell=3297@ 5244.95
+
+  Mark 67 (165 trades):
+    VELVETFRUIT_EXTRACT      : net=+1510  buy=1510@ 5249.28  sell=   0@    0.00
+
+======================================================================
+6. MARK 38 COUNTERPARTY EDGE
+======================================================================
+  HYDROGEL_PACK:
+    Mark 38 buys 2065 units @ avg 10000.46
+    Mark 38 sells 2031 units @ avg 9988.09
+    Round-trip edge: 12.37 per unit
+    Max round-trip volume: 2031
+    Estimated profit: 25114
+
+  VEV_4000:
+    Mark 38 buys 415 units @ avg 1256.84
+    Mark 38 sells 461 units @ avg 1237.66
+    Round-trip edge: 19.18 per unit
+    Estimated profit: 7960
+
+======================================================================
+7. MARK 01 OPTION BUYING PATTERN
+======================================================================
+  VEV_5300: Mark01 buys @ 35.89, ask=37.70, bid=35.89, mid=36.80
+  VEV_5400: Mark01 buys @ 11.09, ask=12.28, bid=11.09, mid=11.69
+  VEV_5500: Mark01 buys @ 3.85, ask=4.90, bid=3.85, mid=4.38
+
+======================================================================
+8. UNDERLYING MEAN REVERSION
+======================================================================
+  Lag   1 ticks: autocorr(ret, fwd_ret) = -0.1602  MEAN REVERTING
+  Lag   5 ticks: autocorr(ret, fwd_ret) = -0.0446  RANDOM
+  Lag  10 ticks: autocorr(ret, fwd_ret) = -0.0003  RANDOM
+  Lag  50 ticks: autocorr(ret, fwd_ret) = -0.0816  MEAN REVERTING
+  Lag 100 ticks: autocorr(ret, fwd_ret) = -0.0134  RANDOM
+
+DONE
+```
+
+</details>
+
+<a name="part-24"></a>
 
 ## 1-5. OU Process Validation
 
@@ -3156,12 +3315,13 @@ $$dX_t = \kappa(\theta - X_t)\,dt + \sigma\,dW_t$$
 
 | Finding | Value |
 |------|----|
-| Îº | ??0.002 (mean-reversion speed) |
-| Half-life | ??352 timestamps |
-| ?AIC (vs RW) | ??25 |
+| Îº | â‰ˆ 0.002 (mean-reversion speed) |
+| Half-life | â‰ˆ 352 timestamps |
+| Î”AIC (vs RW) | â‰ˆ 25 |
 
 **Conclusion:** Mean reversion confirmed statistically. However, empirical p15/p85 thresholds outperform the OU-theoretical band in live trading.
 
+<details><summary>Cell 25 Â· Python Â· 184 lines</summary>
 
 ```python
 # === OU Process Analysis: Log-Moneyness Mean Reversion ===
@@ -3186,7 +3346,7 @@ km_thresholds = {
     5500: (+0.04697, +0.04319, +0.05043),
 }
 
-# ?€?€?€ Build log-moneyness series ?€?€?€
+# â”€â”€â”€ Build log-moneyness series â”€â”€â”€
 und = prices[prices['product'] == 'VELVETFRUIT_EXTRACT'][['global_ts','mid_price']].rename(columns={'mid_price':'S'}).sort_values('global_ts')
 
 lm_all = und.copy()
@@ -3200,7 +3360,7 @@ for K in STRIKES:
 
 print(f"Log-moneyness series built: {len(lm_all)} rows")
 
-# ?€?€?€ OU Fitting via OLS ?€?€?€
+# â”€â”€â”€ OU Fitting via OLS â”€â”€â”€
 def fit_ou_ols(x):
     x = np.asarray(x, dtype=float)
     x_lag = x[:-1]
@@ -3228,14 +3388,14 @@ for K in STRIKES:
           f"OU:[{p['theta']-2*p['sigma_eq']:+.5f}, {p['theta']+2*p['sigma_eq']:+.5f}]  "
           f"Hard:[{p15:+.5f}, {p85:+.5f}]")
 
-# ?€?€?€ Half-life assessment ?€?€?€
+# â”€â”€â”€ Half-life assessment â”€â”€â”€
 print("\n--- Half-life vs Trading Horizon ---")
 for K in STRIKES:
     hl = ou_params[K]['half_life']
     tag = "Fast (<100ts)" if hl < 100 else "Medium (100-1000ts)" if hl < 1000 else "Slow (>1000ts)"
     print(f"  K={K}: {hl:.1f} ts  => {tag}")
 
-# ?€?€?€ Backtest: Fixed vs Rolling vs OU ?€?€?€
+# â”€â”€â”€ Backtest: Fixed vs Rolling vs OU â”€â”€â”€
 def backtest(lm_arr, K, mode='fixed'):
     _, p15, p85 = km_thresholds[K]
     mid_ref = (p15 + p85) / 2
@@ -3271,7 +3431,7 @@ for K in STRIKES:
         pnl, n, wr = backtest(arr, K, mode)
         print(f"  K={K}  {mode:>8}: pnl={pnl:+.5f}  trades={n:4d}  wr={wr:.1%}")
 
-# ?€?€?€ PLOT ?€?€?€
+# â”€â”€â”€ PLOT â”€â”€â”€
 fig = plt.figure(figsize=(18, 16))
 fig.patch.set_facecolor('#0d1117')
 gs = gridspec.GridSpec(3, 2, hspace=0.5, wspace=0.35)
@@ -3348,71 +3508,79 @@ plt.suptitle('Round 4: OU Process Analysis - Log-Moneyness Mean Reversion',
 plt.tight_layout()
 plt.show()
 print("Done")
-
 ```
 
-    Log-moneyness series built: 30000 rows
-    
-      Strike      kappa      theta   sigma_eq    half_life  OU 2sigma range              Hard p15/p85
-      K=5000: kappa=  0.0020  theta= -0.04829  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.05520, -0.04138]  Hard:[-0.05212, -0.04488]
-      K=5100: kappa=  0.0020  theta= -0.02849  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.03540, -0.02158]  Hard:[-0.03232, -0.02508]
-      K=5200: kappa=  0.0020  theta= -0.00907  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.01598, -0.00216]  Hard:[-0.01290, -0.00566]
-      K=5300: kappa=  0.0020  theta=  0.00997  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.00306, +0.01688]  Hard:[+0.00615, +0.01339]
-      K=5400: kappa=  0.0020  theta=  0.02867  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.02176, +0.03558]  Hard:[+0.02484, +0.03208]
-      K=5500: kappa=  0.0020  theta=  0.04702  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.04011, +0.05393]  Hard:[+0.04319, +0.05043]
-    
-    --- Half-life vs Trading Horizon ---
-      K=5000: 352.5 ts  => Medium (100-1000ts)
-      K=5100: 352.5 ts  => Medium (100-1000ts)
-      K=5200: 352.5 ts  => Medium (100-1000ts)
-      K=5300: 352.5 ts  => Medium (100-1000ts)
-      K=5400: 352.5 ts  => Medium (100-1000ts)
-      K=5500: 352.5 ts  => Medium (100-1000ts)
-    
-    --- Backtest (log-moneyness units) ---
-          K       Mode          PnL   Trades    WinRate
-      K=5000     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5000   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5000        ou: pnl=+0.04341  trades=   6  wr=100.0%
-      K=5100     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5100   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5100        ou: pnl=+0.04341  trades=   6  wr=100.0%
-      K=5200     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5200   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5200        ou: pnl=+0.04341  trades=   6  wr=100.0%
-      K=5300     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5300   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5300        ou: pnl=+0.04341  trades=   6  wr=100.0%
-      K=5400     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5400   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5400        ou: pnl=+0.04341  trades=   6  wr=100.0%
-      K=5500     fixed: pnl=+0.09297  trades=  24  wr=100.0%
-      K=5500   rolling: pnl=+0.09243  trades= 271  wr=53.5%
-      K=5500        ou: pnl=+0.04341  trades=   6  wr=100.0%
-    
+</details>
 
+<details><summary>Cell 25 Â· Output</summary>
 
-    
-![png](_analysis_img/TestAnalysis_22_1.png)
-    
+```text
+Log-moneyness series built: 30000 rows
 
+  Strike      kappa      theta   sigma_eq    half_life  OU 2sigma range              Hard p15/p85
+  K=5000: kappa=  0.0020  theta= -0.04829  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.05520, -0.04138]  Hard:[-0.05212, -0.04488]
+  K=5100: kappa=  0.0020  theta= -0.02849  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.03540, -0.02158]  Hard:[-0.03232, -0.02508]
+  K=5200: kappa=  0.0020  theta= -0.00907  sigma_eq=0.003455  hl=  352.5ts  OU:[-0.01598, -0.00216]  Hard:[-0.01290, -0.00566]
+  K=5300: kappa=  0.0020  theta=  0.00997  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.00306, +0.01688]  Hard:[+0.00615, +0.01339]
+  K=5400: kappa=  0.0020  theta=  0.02867  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.02176, +0.03558]  Hard:[+0.02484, +0.03208]
+  K=5500: kappa=  0.0020  theta=  0.04702  sigma_eq=0.003455  hl=  352.5ts  OU:[+0.04011, +0.05393]  Hard:[+0.04319, +0.05043]
 
-    Done
-    
+--- Half-life vs Trading Horizon ---
+  K=5000: 352.5 ts  => Medium (100-1000ts)
+  K=5100: 352.5 ts  => Medium (100-1000ts)
+  K=5200: 352.5 ts  => Medium (100-1000ts)
+  K=5300: 352.5 ts  => Medium (100-1000ts)
+  K=5400: 352.5 ts  => Medium (100-1000ts)
+  K=5500: 352.5 ts  => Medium (100-1000ts)
 
----
-## Part 2: Manual Trading ??Exotic Options Portfolio Optimization
+--- Backtest (log-moneyness units) ---
+      K       Mode          PnL   Trades    WinRate
+  K=5000     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5000   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5000        ou: pnl=+0.04341  trades=   6  wr=100.0%
+  K=5100     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5100   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5100        ou: pnl=+0.04341  trades=   6  wr=100.0%
+  K=5200     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5200   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5200        ou: pnl=+0.04341  trades=   6  wr=100.0%
+  K=5300     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5300   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5300        ou: pnl=+0.04341  trades=   6  wr=100.0%
+  K=5400     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5400   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5400        ou: pnl=+0.04341  trades=   6  wr=100.0%
+  K=5500     fixed: pnl=+0.09297  trades=  24  wr=100.0%
+  K=5500   rolling: pnl=+0.09243  trades= 271  wr=53.5%
+  K=5500        ou: pnl=+0.04341  trades=   6  wr=100.0%
+```
 
-### Product Universe 
+</details>
+
+![Figure 1 Â· 1-5. OU Process Validation](_analysis_img/TestAnalysis_22_1.png)
+
+<details><summary>Cell 25 Â· Output</summary>
+
+```text
+Done
+```
+
+</details>
+
+<a name="part-26"></a>
+
+## Part 2: Manual Trading â€” Exotic Options Portfolio Optimization
+
+### Product Universe
 
 | Product | Description |
 |------|------|
 | Vanilla Put/Call | 2week /3 week maturity, varying strikes |
-| **Chooser's Option** | After 2 weeks call/put selection ??**Sell Position** (Highest Premium) |
+| **Chooser's Option** | After 2 weeks call/put selection â†’ **Sell Position** (Highest Premium) |
 | Binary Put | Pays a fixed rebate conditional on downside breach at expiration|
 | Knock-Out Put | barrier touching put |
 
-### ?“ Strategy & Optimization Setup
+### ðŸ“ Strategy & Optimization Setup
 
 * **Core Position:** Short the Chooser's Option (to collect the richest premium) and hedge using vanilla/exotic instruments to mitigate downside path probability.
 * **Objective Function:** Minimize **CVaR at 5%** over a 100-path Monte Carlo simulation matrix, matching the competition's exact evaluation structure to penalize severe tail risk.
@@ -3423,10 +3591,11 @@ print("Done")
 | Metric | Value |
 |--------|-------|
 | Mean P&L | 81,209 |
-| CVaR 5% | ??5,974 |
-| Worst 1% | ??15,728 |
+| CVaR 5% | âˆ’95,974 |
+| Worst 1% | âˆ’115,728 |
 | P(profit > 0) | 82.0% |
 
+<details><summary>Cell 27 Â· Python Â· 394 lines</summary>
 
 ```python
 import numpy as np
@@ -3503,8 +3672,8 @@ def bs_put(S, K, T, sigma):
 def simulate_paths(S0, vol, T_years, num_steps, num_sims):
     """
     [FIX #1] Fixed log_S cumsum accumulation error:
-      Before: cumsum out=log_S[:,1:] then += log(S0) ??double-add bug
-      After: cumsum only increments ??keep log(S0) in log_S[:,0], then add to slice
+      Before: cumsum out=log_S[:,1:] then += log(S0) â†’ double-add bug
+      After: cumsum only increments â†’ keep log(S0) in log_S[:,0], then add to slice
 
     [FIX #4] Re-initialize log_S array on each antithetic iteration
     """
@@ -3530,8 +3699,8 @@ def simulate_paths(S0, vol, T_years, num_steps, num_sims):
 # ============================================================
 def compute_payoffs(paths, instruments):
     """
-    [FIX #2] Underlying: use (terminal price ??entry price) P&L, not raw terminal price
-             ??Aligns P&L calculation consistently with ask/bid entry prices
+    [FIX #2] Underlying: use (terminal price âˆ’ entry price) P&L, not raw terminal price
+             â†’ Aligns P&L calculation consistently with ask/bid entry prices
     [FIX #3] Chooser: replace naive S >= K rule with BS residual-value comparison
     """
     payoffs = {}
@@ -3541,7 +3710,7 @@ def compute_payoffs(paths, instruments):
         itype = inst["type"]
 
         if itype == "underlying":
-            # [FIX #2] Underlying P&L = terminal price ??entry price
+            # [FIX #2] Underlying P&L = terminal price âˆ’ entry price
             payoffs[name] = paths[:, EXPIRY_3W] - paths[:, 0]
 
         elif itype == "call":
@@ -3609,7 +3778,7 @@ def optimize_portfolio(payoffs, instruments, grid_step=2, num_restarts=20):
     Improvements:
       - Vectorized meta-P&L: pre-index as (META_ITERS, GAME_SIMS) matrix
       - Simulated Annealing escape: SA step added to escape local minima
-      - Removed 45??0 ATM filter (prevents bias) ??use all paths
+      - Removed 45â€“50 ATM filter (prevents bias) â†’ use all paths
     """
     names  = list(instruments.keys())
     n_inst = len(names)
@@ -3639,14 +3808,14 @@ def optimize_portfolio(payoffs, instruments, grid_step=2, num_restarts=20):
 
         # Underlying P&L differs by entry side (ask vs bid)
         if inst["type"] == "underlying":
-            # Buy: gain ??half-spread; Sell: ?’gain ??half-spread
+            # Buy: gain âˆ’ half-spread; Sell: âˆ’gain âˆ’ half-spread
             pnl_buy  = raw_payoff - (inst["ask"] - S0)
             pnl_sell = -raw_payoff - (S0 - inst["bid"])
         else:
             pnl_buy  = raw_payoff - inst["ask"]
             pnl_sell = inst["bid"] - raw_payoff
 
-        # [OPT] Vectorize: (total_paths,) ??(META_ITERS, GAME_SIMS) ??mean ??(META_ITERS,)
+        # [OPT] Vectorize: (total_paths,) â†’ (META_ITERS, GAME_SIMS) â†’ mean â†’ (META_ITERS,)
         sampled_buy  = np.mean(pnl_buy[meta_indices],  axis=1)  # (META_ITERS,)
         sampled_sell = np.mean(pnl_sell[meta_indices], axis=1)
 
@@ -3717,7 +3886,7 @@ if __name__ == "__main__":
 
     print("\n[Step 1] Simulating paths...")
     paths   = simulate_paths(S0, ANNUAL_VOL, T_3W_YEARS, TOTAL_STEPS, NUM_PATHS)
-    print(f"  Paths shape : {paths.shape}  (antithetic ??{paths.shape[0]} total)")
+    print(f"  Paths shape : {paths.shape}  (antithetic â†’ {paths.shape[0]} total)")
     print(f"  S0 check    : mean(paths[:,0]) = {np.mean(paths[:,0]):.4f}  (should be ~{S0})")
     print(f"  Terminal S  : mean={np.mean(paths[:,-1]):.4f}, std={np.std(paths[:,-1]):.4f}")
 
@@ -3775,7 +3944,7 @@ if __name__ == "__main__":
             else:        final_path_pnls += abs(vol) * (inst["bid"] - payoffs[name])
 
     # final_path_pnls: sum of per-path, per-unit P&L (before CONTRACT_SIZE scaling)
-    # game = average of 100-path sample ??multiply by CONTRACT_SIZE for actual P&L
+    # game = average of 100-path sample â†’ multiply by CONTRACT_SIZE for actual P&L
     game_idx     = np.random.randint(0, len(paths), size=(10_000, GAME_SIMS))
     game_samples = np.mean(final_path_pnls[game_idx], axis=1) * CONTRACT_SIZE
 
@@ -3794,14 +3963,14 @@ if __name__ == "__main__":
     # ---- Visualization ----
     fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
-    # 1) P&L distribution ??mean_val/cvar_val/worst1_val match values computed above
+    # 1) P&L distribution â€” mean_val/cvar_val/worst1_val match values computed above
     ax = axes[0]
     ax.hist(game_samples, bins=60, color='#2ecc71', edgecolor='#27ae60', alpha=0.7)
     ax.axvline(mean_val,   color='#e74c3c', lw=2, ls='--', label=f"Mean: {mean_val:,.0f}")
     ax.axvline(cvar_val,   color='#9b59b6', lw=2, ls=':',  label=f"CVaR 5%: {cvar_val:,.0f}")
     ax.axvline(worst1_val, color='#f39c12', lw=2, ls=':',  label=f"Worst 1%: {worst1_val:,.0f}")
     ax.axvline(0, color='black', lw=1, alpha=0.4)
-    ax.set_title(f'PnL Distribution ??Mean={mean_val:,.0f}', fontweight='bold')
+    ax.set_title(f'PnL Distribution â€” Mean={mean_val:,.0f}', fontweight='bold')
     ax.set_xlabel('Total PnL (Ã—Contract Size)')
     ax.set_ylabel('Frequency')
     ax.legend(fontsize=9)
@@ -3816,7 +3985,7 @@ if __name__ == "__main__":
     short_names = [n.replace("AETHER_", "") for n in pos_names]
     ax2.barh(short_names, pos_vals, color=colors, edgecolor='gray', linewidth=0.5)
     ax2.axvline(0, color='black', lw=1)
-    ax2.set_title('Optimal Position (+ Buy / ??Sell)', fontweight='bold')
+    ax2.set_title('Optimal Position (+ Buy / â€“ Sell)', fontweight='bold')
     ax2.set_xlabel('Volume')
     ax2.grid(axis='x', alpha=0.2)
 
@@ -3825,58 +3994,68 @@ if __name__ == "__main__":
     print("\n[Chart saved: pnl_distribution_v2.png]")
 ```
 
-    ======================================================================
-      IMC ROUND 4: PORTFOLIO OPTIMIZER v2 (BUG-FIXED + SA ENHANCED)
-    ======================================================================
-    
-    [Step 1] Simulating paths...
-      Paths shape : (200000, 61)  (antithetic ??200000 total)
-      S0 check    : mean(paths[:,0]) = 50.0000  (should be ~50.0)
-      Terminal S  : mean=49.9277, std=33.5323
-    
-    [Step 2] Computing payoffs...
-      Chooser fair value (MC) : 21.7815  | ask: 22.3
-      Edge (sell side)        : 0.4185 per unit
-    
-    [Step 3] Running optimizer (SA + Coordinate Descent)...
-    [Prep] Pre-computing vectorized PnL matrix (step=2)...
-      Restart   5/20 | best score: 9.0786
-      Restart  10/20 | best score: 9.1843
-      Restart  15/20 | best score: 9.4025
-      Restart  20/20 | best score: 9.5106
-    
-    ======================================================================
-      INSTRUMENT             |  SIDE |   VOL |   E[PnL]Ã—3000
-    ----------------------------------------------------------------------
-      AETHER_underlying      |  SELL |     8 |       1135.16
-      AETHER_call_60_3w      |   BUY |     6 |      -2650.99
-      AETHER_call_50_3w      |   BUY |    34 |     -11534.05
-      AETHER_put_40_3w       |  SELL |    18 |        417.86
-      AETHER_put_45_3w       |   BUY |    50 |      -4269.59
-      AETHER_put_50_3w       |   BUY |     2 |       -244.68
-      AETHER_call_50_2w      |   BUY |     6 |        278.55
-      AETHER_put_50_2w       |   BUY |    20 |       5684.34
-      AETHER_chooser         |  SELL |    36 |      45196.37
-      AETHER_binary_40       |  SELL |    50 |      34522.50
-      AETHER_ko_put_35       |   BUY |   138 |      12673.39
-    ----------------------------------------------------------------------
-      TOTAL EXPECTED PnL                 :      81208.86
-    ======================================================================
-    
-    [Validation: 100-sim game, 10,000 iterations]
-      Mean      :    81,918.24
-      CVaR 5%   :   -95,973.96
-      Worst 1%  :  -115,727.89
-      Best Case :   431,048.24
-      P(>0)     :       82.02%
-    
-      Elapsed   : 43.2s
-    
-    [Chart saved: pnl_distribution_v2.png]
-    
+</details>
 
-## Portfolio Analysis ??Payoff & PnL Distribution (Plotly)
+<details><summary>Cell 27 Â· Output</summary>
 
+```text
+======================================================================
+  IMC ROUND 4: PORTFOLIO OPTIMIZER v2 (BUG-FIXED + SA ENHANCED)
+======================================================================
+
+[Step 1] Simulating paths...
+  Paths shape : (200000, 61)  (antithetic â†’ 200000 total)
+  S0 check    : mean(paths[:,0]) = 50.0000  (should be ~50.0)
+  Terminal S  : mean=49.9277, std=33.5323
+
+[Step 2] Computing payoffs...
+  Chooser fair value (MC) : 21.7815  | ask: 22.3
+  Edge (sell side)        : 0.4185 per unit
+
+[Step 3] Running optimizer (SA + Coordinate Descent)...
+[Prep] Pre-computing vectorized PnL matrix (step=2)...
+  Restart   5/20 | best score: 9.0786
+  Restart  10/20 | best score: 9.1843
+  Restart  15/20 | best score: 9.4025
+  Restart  20/20 | best score: 9.5106
+
+======================================================================
+  INSTRUMENT             |  SIDE |   VOL |   E[PnL]Ã—3000
+----------------------------------------------------------------------
+  AETHER_underlying      |  SELL |     8 |       1135.16
+  AETHER_call_60_3w      |   BUY |     6 |      -2650.99
+  AETHER_call_50_3w      |   BUY |    34 |     -11534.05
+  AETHER_put_40_3w       |  SELL |    18 |        417.86
+  AETHER_put_45_3w       |   BUY |    50 |      -4269.59
+  AETHER_put_50_3w       |   BUY |     2 |       -244.68
+  AETHER_call_50_2w      |   BUY |     6 |        278.55
+  AETHER_put_50_2w       |   BUY |    20 |       5684.34
+  AETHER_chooser         |  SELL |    36 |      45196.37
+  AETHER_binary_40       |  SELL |    50 |      34522.50
+  AETHER_ko_put_35       |   BUY |   138 |      12673.39
+----------------------------------------------------------------------
+  TOTAL EXPECTED PnL                 :      81208.86
+======================================================================
+
+[Validation: 100-sim game, 10,000 iterations]
+  Mean      :    81,918.24
+  CVaR 5%   :   -95,973.96
+  Worst 1%  :  -115,727.89
+  Best Case :   431,048.24
+  P(>0)     :       82.02%
+
+  Elapsed   : 43.2s
+
+[Chart saved: pnl_distribution_v2.png]
+```
+
+</details>
+
+<a name="part-28"></a>
+
+## Portfolio Analysis â€” Payoff & PnL Distribution (Plotly)
+
+<details><summary>Cell 29 Â· Python Â· 230 lines</summary>
 
 ```python
 import numpy as np
@@ -3977,7 +4156,7 @@ def compute_payoffs(paths, instruments):
 # 2. Optimal portfolio (values from mc_optimizer.py run)
 # In practice: re-run optimizer; for visualization demo, use cached result.
 # Alternatively, import and call the optimizer function directly.
-# Here we focus on visualization ??hardcode known optimal vols or run quick optimization.
+# Here we focus on visualization â€” hardcode known optimal vols or run quick optimization.
 # ============================================================
 
 # Example optimal solution from the original run (approximate values)
@@ -3987,7 +4166,7 @@ def run_visualization(vols=None):
     print("Simulating paths and payoffs...")
     paths = simulate_paths(S0, ANNUAL_VOL, T_3W_YEARS, TOTAL_STEPS, NUM_PATHS)
     payoffs = compute_payoffs(paths, INSTRUMENTS)
-    
+
     # If vols unavailable: use fallback positions (e.g. short Chooser, long put)
     if vols is None:
         vols = {
@@ -4011,22 +4190,22 @@ def run_visualization(vols=None):
         if vol == 0: continue
         inst = INSTRUMENTS[name]
         raw_payoff = payoffs[name]
-        
+
         if inst["type"] == "underlying":
             if vol > 0:  portfolio_pnl += vol * (raw_payoff - (inst["ask"] - S0))
             else:        portfolio_pnl += abs(vol) * (-raw_payoff - (S0 - inst["bid"]))
         else:
             if vol > 0:  portfolio_pnl += vol * (raw_payoff - inst["ask"])
             else:        portfolio_pnl += abs(vol) * (inst["bid"] - raw_payoff)
-    
+
     # Apply contract size multiplier
     total_pnl = portfolio_pnl * CONTRACT_SIZE
     terminal_prices = paths[:, -1]
-    
+
     # Compute probability of loss
     prob_loss = np.mean(total_pnl < 0)
     expected_pnl = np.mean(total_pnl)
-    
+
     # --- Plotly Visualization ---
     fig = make_subplots(
         rows=2, cols=2,
@@ -4036,7 +4215,7 @@ def run_visualization(vols=None):
     )
 
     # 1. Payoff Profile (Scatter)
-    # 10k paths is too many for Plotly ??sample 5,000
+    # 10k paths is too many for Plotly â€” sample 5,000
     sample_idx = np.random.choice(len(terminal_prices), 5000, replace=False)
     fig.add_trace(
         go.Scatter(
@@ -4049,7 +4228,7 @@ def run_visualization(vols=None):
         ),
         row=1, col=1
     )
-    
+
     # Zero line (break-even)
     fig.add_hline(y=0, line_dash="dash", line_color="red", row=1, col=1)
 
@@ -4079,7 +4258,7 @@ def run_visualization(vols=None):
         row=2, col=2
     )
     fig.add_vline(x=0, line_dash="dot", line_color="black", row=2, col=2)
-    fig.add_hline(y=prob_loss, line_dash="dash", line_color="orange", row=2, col=2, 
+    fig.add_hline(y=prob_loss, line_dash="dash", line_color="orange", row=2, col=2,
                   annotation_text=f"Prob of Loss: {prob_loss*100:.1f}%")
 
     # Set layout
@@ -4089,13 +4268,13 @@ def run_visualization(vols=None):
         height=900,
         showlegend=False
     )
-    
+
     fig.update_xaxes(title_text="Terminal Price (S_T)", row=1, col=1)
     fig.update_yaxes(title_text="Total PnL ($)", row=1, col=1)
-    
+
     fig.update_xaxes(title_text="PnL ($)", row=2, col=1)
     fig.update_yaxes(title_text="Frequency", row=2, col=1)
-    
+
     fig.update_xaxes(title_text="PnL ($)", row=2, col=2)
     fig.update_yaxes(title_text="Cumulative Probability", row=2, col=2)
 
@@ -4109,21 +4288,26 @@ if __name__ == "__main__":
     # Example: final_vols = {"AETHER_chooser": -50, "AETHER_put_35_3w": 50, ...}
     # Using run_visualization() default values for demo purposes.
     run_visualization()
-
 ```
 
-    Simulating paths and payoffs...
-    Visualization saved to portfolio_analysis.html
-    
+</details>
 
----
+<details><summary>Cell 29 Â· Output</summary>
+
+```text
+Simulating paths and payoffs...
+Visualization saved to portfolio_analysis.html
+```
+
+</details>
+
+<a name="part-30"></a>
+
 ## Key Takeaways
 
-1. **Trader ID analysis is a tool for falsification** ??It is far more useful for rejecting incorrect hypotheses rather than directly discovering a bot's hidden alpha.
-2. **Structural signals live in the math, not just the data** ??Formally solving the BSM framework under $r=0$ completely decodes and explains the empirical IV term structure.
-3. **OU processes validate structure but do not improve operational thresholds** ??While mean reversion was statistically confirmed ($\Delta\text{AIC} \approx 25$), data-driven empirical percentiles consistently outperformed the model-derived boundaries in production.
-4. **Optimization objectives shape outcomes as much as strategies do** ??The tactical choice between 5% CVaR minimization and simple Mean P&L maximization fundamentally dictates the optimal portfolio weights.
+1. **Trader ID analysis is a tool for falsification** â€” It is far more useful for rejecting incorrect hypotheses rather than directly discovering a bot's hidden alpha.
+2. **Structural signals live in the math, not just the data** â€” Formally solving the BSM framework under $r=0$ completely decodes and explains the empirical IV term structure.
+3. **OU processes validate structure but do not improve operational thresholds** â€” While mean reversion was statistically confirmed ($\Delta\text{AIC} \approx 25$), data-driven empirical percentiles consistently outperformed the model-derived boundaries in production.
+4. **Optimization objectives shape outcomes as much as strategies do** â€” The tactical choice between 5% CVaR minimization and simple Mean P&L maximization fundamentally dictates the optimal portfolio weights.
 
-
-
-
+[All rounds](../../README.md) Â· [Round 4 write-up](../ROUND4_DESCRIPTION.md) Â· [CSV data](../_source_data/) Â· [Notebook](research_code.ipynb) Â· [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round4/_source_code/research_code.ipynb)

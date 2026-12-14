@@ -1,5 +1,9 @@
 # Round 4: Market Microstructure, Volatility Clustering & Exotic Options
 
+[All rounds](../README.md) · [Analysis](_source_code/RESEARCH_CODE.md) · [Notebook](_source_code/research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round4/_source_code/research_code.ipynb) · [CSV data](_source_data/)
+
+[Classifying counterparties](#trader-taxonomy) · [Testing the delta hedge hypothesis](#delta-hedging--arbitrage-screening) · [Empirical bands versus the OU model](#ou-process-validation) · [Exotic options and portfolio risk](#optimization-methodology) · [Key takeaways](#key-takeaways)
+
 > **Theme:** *"Hello, I'm Mark"* (Algorithmic) · *"Vanilla Just Isn't Exotic Enough"* (Manual)
 
 > **Assets:** Same tradable universe as Round 3 + trader IDs now disclosed (Algorithmic) · AETHER_CRYSTAL + vanilla & exotic options (Manual)
@@ -35,12 +39,9 @@ With trader IDs exposed, the first step was mapping each participant's behaviora
 
 Trades were visualized per Mark using Plotly, overlaid on the underlying price series.
 
-<p align="center">
-  <figure align="center">
-    <img src="./_img/trader_order_flow.png" width="70%">
-    <figcaption><small><i>Figure 1: Plotly Visualization of Disclosed Trader Order Flow. Trades by Mark 67 (Aggregator) and Mark 49 (Momentum Seller) are overlaid on the underlying price series to detect price impact signals.</i></small></figcaption>
-  </figure>
-</p>
+![Trades by Mark 67 and Mark 49 plotted against the underlying price.](./_img/trader_order_flow.png)
+
+*Trades by Mark 67 and Mark 49 plotted against the underlying price.*
 
 **Mark 49 case study:**
 Post-sell price impact was statistically significant. However:
@@ -62,22 +63,13 @@ Excluding deep OTM (where delta is near zero), delta exposure across Marks showe
 **Is any Mark running a vol-arb strategy?**
 Tested whether any Mark's trade timing correlated with deviations from the fitted Wing model surface. No such pattern was found across any trader ID. No arbitrageur present in the market.
 
-<table align="center" border="0" cellpadding="0" cellspacing="0">
-  <tr>
-    <td>
-      <figure align="center">
-        <img src="./_img/delta_hedging.png" width="150%">
-        <figcaption><small><i>Figure 2: Aggregate Trader Delta Exposure. The persistent upward bias without rebalancing confirms no market participant was running a delta-neutral framework.</i></small></figcaption>
-      </figure>
-    </td>
-    <td>
-      <figure align="center">
-        <img src="./_img/wingmodel.png" width="150%">
-        <figcaption><small><i>Figure 3: Arbitrage Screening via Wing Model. Trade timing across all Marks showed zero correlation with fitted IV surface deviations, ruling out cross-sectional volatility arbitrageurs.</i></small></figcaption>
-      </figure>
-    </td>
-  </tr>
-</table>
+![Aggregate delta exposure by trader. The upward drift prompted a closer look at rebalancing.](./_img/delta_hedging.png)
+
+*Aggregate delta exposure by trader. The upward drift prompted a closer look at rebalancing.*
+
+![Trade timing compared with deviations from the fitted Wing volatility surface.](./_img/wingmodel.png)
+
+*Trade timing compared with deviations from the fitted Wing volatility surface.*
 
 ### Mark Analysis — Honest Assessment
 
@@ -130,12 +122,9 @@ $$
 
 Parameters $\kappa$, $\theta$, $\sigma$ were estimated via OLS. The equilibrium standard deviation $\sigma_{eq} = \sigma / \sqrt{2\kappa}$ provided a theory-derived threshold.
 
-<p align='center'>
-  <figure align="center">
-    <img src="./_img/OU.png" width="65%">
-    <figcaption><small><i>Figure 4: Ornstein-Uhlenbeck Process Validation. Confirms visual and statistical mean reversion of log-moneyness, though the theoretical equilibrium band proved too conservative for live execution relative to empirical percentiles.</i></small></figcaption>
-  </figure>
-</p>
+![Ornstein–Uhlenbeck fit for log-moneyness. The equilibrium band was wider than the empirical entry thresholds.](./_img/OU.png)
+
+*Ornstein–Uhlenbeck fit for log-moneyness. The equilibrium band was wider than the empirical entry thresholds.*
 
 **Findings:**
 - Mean reversion confirmed visually and statistically across all strikes
@@ -209,5 +198,4 @@ Rather than the naive rule (exercise whichever option is currently ITM), a resid
 
 ---
 
-*[← Round 3: Options Volatility Modeling & Market Making](../round3/ROUND3_DESCRIPTION.md)*
-*[Round 5: Pairs Trading Post-Mortem & Overfitting Analysis →](../round5/ROUND5_DESCRIPTION.md)*
+[← Round 3](../round3/ROUND3_DESCRIPTION.md) · [All rounds](../README.md) · [Round 4 index](README.md) · [Round 5 →](../round5/ROUND5_DESCRIPTION.md)

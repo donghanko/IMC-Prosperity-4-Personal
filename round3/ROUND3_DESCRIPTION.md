@@ -1,5 +1,9 @@
 # Round 3: Options Volatility Modeling & Market Making
 
+[All rounds](../README.md) · [Analysis](_source_code/RESEARCH_CODE.md) · [Notebook](_source_code/research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round3/_source_code/research_code.ipynb) · [CSV data](_source_data/)
+
+[The spread hurdle](#2-arbitrage-screening) · [Delta hedging and gamma scalping](#3-gamma-scalping) · [Fitting the volatility surface](#orc-wing-fitting) · [Key takeaways](#key-takeaways)
+
 > **Theme:** *"Options Require Decisions"*
 
 > **Assets:** ① HYDROGEL_PACK ②  VELVETFRUIT_EXTRACT (delta-1) ③  VELVETFRUIT_EXTRACT_VOUCHERS (options, varying 10 strikes)
@@ -33,6 +37,10 @@ Mid-price quoted at 0.5, but actual trades executed at 0. Functionally illiquid.
 
 ## 2. Arbitrage Screening
 
+![VEV 5400 intrinsic value minus price stayed below zero in the displayed sample.](_img/arbitrage_screening.png)
+
+*VEV 5400 intrinsic value minus price stayed below zero in the displayed sample.*
+
 Option price = intrinsic value + premium. Prices cannot fall below intrinsic value — any breach is an arbitrage.
 
 Arbitrage opportunities, when they appeared, were concentrated in deep ITM/OTM where premium compression is greatest. OTM was effectively untradeable, so the screen focused on ITM.
@@ -47,15 +55,13 @@ The implication was structural: **any profitable strategy in this options market
 
 Calendar arbitrage was screened separately. Convexity held throughout — no calendar arb opportunities were found.
 
-
-
 ## 3. Gamma Scalping
 
 **The idea.**
 Delta-hedge an ATM option (long option, short $\Delta$ units of underlying). As the underlying moves and delta shifts, rebalance — selling into rallies, buying into dips. The accumulated rebalancing P&L converges to the gamma — the gap between the option's price curve and its delta tangent.
 
 **The condition for profitability.**
-Gamma income must exceed theta decay and transaction costs. 
+Gamma income must exceed theta decay and transaction costs.
 
 In this specific simulation setup, **the deterministic theta decay parameter was structurally omitted ($\Theta \approx 0$)** because the option chain lacked cross-sectional expiration variance (i.e., multiple maturities per identical strike did not coexist). Since time value did not decay asynchronously across different horizons, the options trading environment theoretically heavily favored a long-gamma position.
 
@@ -144,5 +150,4 @@ Discretized across available strikes, this gives a fair volatility estimate with
 
 ---
 
-*[← Round 2: MAF Auction Bidding & Resource Allocation Optimization](../round2/ROUND2_DESCRIPTION.md)*
-*[Round 4: Trader Microstructure Analysis & Exotic Options Portfolio →](../round4/ROUND4_DESCRIPTION.md)*
+[← Round 2](../round2/ROUND2_DESCRIPTION.md) · [All rounds](../README.md) · [Round 3 index](README.md) · [Round 4 →](../round4/ROUND4_DESCRIPTION.md)

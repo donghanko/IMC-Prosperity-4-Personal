@@ -1,19 +1,23 @@
 # Round 5: Pairs Trading — Post-Mortem
 
-> **Theme:** Pairs trading across a 40+ product universe spanning 10 sector groups
-> **Outcome:** Strategy collapsed in live environment. The most instructive round of the competition.
+[All rounds](../README.md) · [Analysis](_source_code/RESEARCH_CODE.md) · [Notebook](_source_code/research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round5/_source_code/research_code.ipynb) · [CSV data](_source_data/)
+
+[Screening the universe](#phase-1-universe-screening) · [Testing pairs within a sector](#phase-3-intra-sector-obi-lead-lag) · [How the Day 2 signal slipped through](#the-critical-failure-point) · [Key takeaways](#key-takeaways)
+
+> **Theme:** Pairs trading across a 50-product universe spanning 10 sector groups
+>> **Outcome:** Strategy collapsed in live environment. The most instructive round of the competition.
 
 ---
 
 ## Overview
 
-Round 5 introduced the largest and most complex asset universe of the competition — 40+ products across 10 sector groups (GALAXY_SOUNDS, MICROCHIP, SNACKPACK, SLEEP_POD, TRANSLATOR, and others). The organizers hinted at a **lead-lag relationship** between assets as the key to alpha generation.
+Round 5 introduced the largest and most complex asset universe of the competition — 50 products across 10 sector groups (GALAXY_SOUNDS, MICROCHIP, SNACKPACK, SLEEP_POD, TRANSLATOR, and others). The organizers hinted at a **lead-lag relationship** between assets as the key to alpha generation.
 
 That hint became the problem.
 
 This document is not a strategy writeup. It is a forensic account of how a weak in-sample signal — never validated out-of-sample — made it into live deployment, and what the failure cost.
 
-The full exploratory research process is documented in [`research_code.ipynb`](./_source_code/research_code.ipynb).
+[Follow the exploratory analysis](_source_code/RESEARCH_CODE.md#part-36) or [inspect the 40-tick bid and ask chart](_source_code/_analysis_img/round5_annotated_48_0.png).
 
 ---
 
@@ -92,7 +96,7 @@ The forensic diagnosis above covers the research process failures. This section 
 the execution-layer failures — problems embedded in the deployed strategy itself,
 independent of whether the underlying signals were valid.
 
-**1. Asset Collision Across Baskets**
+### 1. Asset Collision Across Baskets
 
 The same asset appeared in multiple baskets simultaneously. `asset_targets` accumulated
 position requests from every basket, meaning a single asset could receive conflicting or
@@ -104,7 +108,7 @@ clip was the only guardrail, and it was too coarse to prevent directional crowdi
 What was needed: explicit asset-level tracking of which baskets held a position, with
 hard limits on how many concurrent baskets could touch the same asset.
 
-**2. Static Mean and Sigma (In-Sample Lock-In)**
+### 2. Static Mean and Sigma (In-Sample Lock-In)
 
 Every basket's mean and sigma were hardcoded from in-sample estimation and never updated
 during live trading. As the spread distribution shifted — which it does continuously in
@@ -115,7 +119,7 @@ became increasingly arbitrary out-of-sample.
 What was needed: a rolling estimator or Kalman filter to track the spread mean in real
 time, treating it as a latent variable rather than a fixed constant.
 
-**3. Reversion Speed Ignored**
+### 3. Reversion Speed Ignored
 
 All baskets shared the same position limit of 10, regardless of how quickly their
 spreads mean-reverted. A basket with a half-life of 500 ticks held positions just as
@@ -128,7 +132,7 @@ What was needed: half-life estimation per basket, with position limits scaled in
 to half-life. Baskets with half-lives beyond a threshold should have been excluded
 entirely — low frequency, high accuracy over low accuracy, high frequency.
 
-**4. No Stop-Loss on Cointegration Breakdown**
+### 4. No Stop-Loss on Cointegration Breakdown
 
 The strategy had a `STOP_Z = 3.0` trigger, but this only fired when the z-score itself
 was extreme. It did not detect cointegration breakdown — the case where the spread
@@ -141,7 +145,7 @@ losses on both sides simultaneously.
 What was needed: periodic ADF re-testing on live spread data, with automatic position
 liquidation if the spread's stationarity could no longer be confirmed.
 
-**5. Inter-Basket Correlation Ignored**
+### 5. Inter-Basket Correlation Ignored
 
 Baskets were designed and validated independently, but they shared overlapping assets
 and often responded to the same underlying factors. In practice, a broad market move
@@ -180,4 +184,4 @@ The specific changes:
 
 ---
 
-*[← Round 4: Trader Microstructure Analysis & Exotic Options Portfolio](../round4/ROUND4_DESCRIPTION.md)*
+[← Round 4](../round4/ROUND4_DESCRIPTION.md) · [All rounds](../README.md) · [Round 5 index](README.md)

@@ -1,7 +1,11 @@
 # Round 1: Alpha Generation & Market Making
 
+[All rounds](../README.md) · [Analysis](_source_code/RESEARCH_CODE.md) · [Notebook](_source_code/research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round1/_source_code/research_code.ipynb) · [CSV data](_source_data/)
+
+[Pepper and the slope of fair value](#what-the-data-showed) · [Osmium and the breakdown of mean reversion](#where-it-broke-down) · [Order flow and spread breaks](#order-flow-toxicity-baseline) · [Key takeaways](#key-takeaways)
+
 > **Theme:** *"Limited Market Access"* — two delta-1 assets, pure market making
-> **Assets:** INTARIAN_PEPPER_ROOT · ASH_COATED_OSMIUM
+>> **Assets:** INTARIAN_PEPPER_ROOT · ASH_COATED_OSMIUM
 
 ---
 
@@ -21,12 +25,9 @@ PEPPER exhibited a clear and persistent **linear price trend** across all three 
 
 This made static fair value anchors (rolling mid, VWAP) structurally wrong for this asset. A quote centered on the current mid would be systematically stale the moment it was placed.
 
-<p align="center">
-  <figure align="center">
-    <img src="./_img/pepper.png" width="120%">
-    <figcaption><small><i>Figure 1: PEPPER Mid Price with Trade Price</i></small></figcaption>
-  </figure>
-</p>
+![Pepper root mid-price and trade prices.](./_img/pepper.png)
+
+*Pepper root mid-price and trade prices.*
 
 ### Fair value construction
 
@@ -52,12 +53,9 @@ The key insight was recognizing that the spread cost on PEPPER was manageable, a
 
 OSMIUM displayed a very different character: prices oscillated around the **10,000 level** with no clear directional trend. The natural approach was mean-reversion market making — quote around a stable fair value, collect spread as prices revert.
 
-<p align="center">
-  <figure align="center">
-    <img src="./_img/osmium.png" width="120%">
-    <figcaption><small><i>Figure 2: OSMIUM Mid Price with Trade Price</i></small></figcaption>
-  </figure>
-</p>
+![Osmium mid-price and trade prices.](./_img/osmium.png)
+
+*Osmium mid-price and trade prices.*
 
 ### Fair value construction
 
@@ -102,4 +100,4 @@ This is a meaningful design observation: the absence of FIFO queue priority crea
 
 ---
 
-*[Round 2: Market Access Bidding & Resource Allocation →](../round2/ROUND2_DESCRIPTION.md)*
+[All rounds](../README.md) · [Round 1 index](README.md) · [Round 2 →](../round2/ROUND2_DESCRIPTION.md)

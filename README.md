@@ -1,142 +1,63 @@
-# Y-FoRM: IMC Prosperity 4 — Individual Research Archive
+# IMC Prosperity 4 · Research journal
 
-> **Peak Standing: Global #200 · National (South Korea) #1** (through Round 4)
+**Y-FoRM · 2026** &nbsp; / &nbsp; Individual research &nbsp; / &nbsp; Team peak through Round 4 · **#200 worldwide** · **#1 in South Korea**
 
-Most competition writeups document what worked. This one documents what didn't — and why that matters more.
+In Round 1, I had to decide where to quote two products. One gained about 1,000 points a day. The other stayed near 10,000 until it started falling in the competition. By Round 5 I was asking the same question across 50 products. **When does a pattern justify a trade?**
 
-This repository archives the full trail of my **individual research iterations** throughout IMC Prosperity 4 (2026): the model derivations, dead ends, and pivots in thinking that never make it into a polished final submission. The goal isn't to showcase clean results. It's to show how I think when the market pushes back.
+[![Round 1 mid-prices. Pepper root climbs from 10,000 to 13,000 while osmium fluctuates near 10,000.](round1/_img/mid-prices.svg)](round1/ROUND1_DESCRIPTION.md)
 
-> **Note on scope:** All models, derivations, and simulation plots here reflect my own research footprint. No shared team assets or production-level code are published, out of respect for team confidentiality. Finalized production strategies will be documented in a separate repository.
+*Round 1 sample. Each point averages positive mid-prices over 100 observations per product. The panels use separate price scales.* [Source CSVs](round1/_source_data/)
 
----
+## Five experiments
 
-## Repository Structure
+Open a **round** for the argument or **analysis** for the code and saved charts. Rounds 1 and 2 were qualifiers.
 
+| Round | What I learned | Evidence |
+| :--- | :--- | :--- |
+| [**01 · Market making**](round1/ROUND1_DESCRIPTION.md) | A linear trend fit pepper. When osmium drifted down, my quotes kept buying into the decline. | [Analysis](round1/_source_code/RESEARCH_CODE.md) · [Data](round1/_source_data/) |
+| [**02 · Auction design**](round2/ROUND2_DESCRIPTION.md) | My access bid cleared. In the manual game, my Beta model missed the roughly 450 teams that spent nothing on Speed. | [Analysis](round2/_source_code/RESEARCH_CODE.md) · [Data](round2/_source_data/) |
+| [**03 · Options pricing**](round3/ROUND3_DESCRIPTION.md) | A 5–10 tick signal at the midpoint faced spreads above 30 ticks. I switched to passive quotes. | [Analysis](round3/_source_code/RESEARCH_CODE.md) · [Data](round3/_source_data/) |
+| [**04 · Order flow**](round4/ROUND4_DESCRIPTION.md) | Log-moneyness reverted slowly. In backtests, the 15th and 85th percentiles gave better entries than the fitted OU bands. | [Analysis](round4/_source_code/RESEARCH_CODE.md) · [Data](round4/_source_data/) |
+| [**05 · Pairs trading**](round5/ROUND5_DESCRIPTION.md) | I took a one-day lead–lag pattern into the final round without testing it on the next two days. The strategy lost money. | [Analysis](round5/_source_code/RESEARCH_CODE.md) · [Data](round5/_source_data/) |
+
+## Two decisions I would revisit
+
+### How much was the options signal worth after execution?
+
+I spent Round 3 fitting an Orc-Wing volatility curve. A simpler calculation would have changed the order of my work. Could I capture the difference between the model price and the midpoint at the bid or ask? In Round 4, studying how log-moneyness moved over time gave me a way to test entry thresholds directly.
+
+[Spread costs](round3/ROUND3_DESCRIPTION.md#2-arbitrage-screening) · [Orc-Wing fit](round3/_source_code/RESEARCH_CODE.md#part-26) · [Threshold comparison](round4/ROUND4_DESCRIPTION.md#ou-process-validation)
+
+### What would have made me reject the trade?
+
+On Day 2, a buy imbalance in POLYESTER preceded a small rise in NYLON. I let the competition hint about lead–lag effects influence how I read that chart. I should have frozen the rule, priced entry at the ask and exit at the bid, then tested Days 3 and 4 separately. The portfolio also had overlapping baskets that could accumulate the same exposure.
+
+[Day 2 chart](round5/_source_code/_analysis_img/round5_annotated_48_0.png) · [Missing tests](round5/ROUND5_DESCRIPTION.md#the-critical-failure-point) · [Five implementation mistakes](round5/ROUND5_DESCRIPTION.md#production-post-mortem-what-the-code-got-wrong)
+
+[Read the original research reflections](REFLECTIONS.md)
+
+## Open a notebook
+
+The analysis pages above work on GitHub without running Python. For interactive Plotly figures, open a notebook in a fresh Colab runtime.
+
+[Round 1 ↗](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round1/_source_code/research_code.ipynb) · [Round 2 ↗](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round2/_source_code/research_code.ipynb) · [Round 3 ↗](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round3/_source_code/research_code.ipynb) · [Round 4 ↗](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round4/_source_code/research_code.ipynb) · [Round 5 ↗](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round5/_source_code/research_code.ipynb)
+
+<details>
+<summary>Run locally or rebuild the analysis pages</summary>
+
+From the repository root, use a Python 3.11 environment and start JupyterLab.
+
+```sh
+python -m pip install jupyterlab numpy pandas scipy matplotlib plotly
+python -m jupyterlab
 ```
-IMC-Prosperity-4-Personal/
-├── round1/
-│   ├── ROUND1_DESCRIPTION.md   # description
-│   ├── _source_code/           # analysis source code with output markdown file
-│   │   └── _analysis_img/      # png output images referenced in RESEARCH_CODE.md
-│   ├── _source_data/           # data set
-│   ├── _img/                   # png files for Description.md
-│   └── ...
-├── round2/
-│   ├── ROUND2_DESCRIPTION.md   # description
-│   ├── _source_code/           # analysis source code with output markdown file
-│   │   └── _analysis_img/      # png output images referenced in RESEARCH_CODE.md
-│   ├── _source_data/           # data set
-│   ├── _img/                   # png files for Description.md
-│   └── ...
-├── round3/
-│   ├── ROUND3_DESCRIPTION.md   # description
-│   ├── _source_code/           # analysis source code with output markdown file
-│   │   └── _analysis_img/      # png output images referenced in RESEARCH_CODE.md
-│   ├── _source_data/           # data set
-│   ├── _img/                   # png files for Description.md
-│   └── ...
-├── round4/
-│   ├── ROUND4_DESCRIPTION.md   # description
-│   ├── _source_code/           # analysis source code with output markdown file
-│   │   └── _analysis_img/      # png output images referenced in RESEARCH_CODE.md
-│   ├── _source_data/           # data set
-│   ├── _img/                   # png files for Description.md
-│   └── ...
-├── round5/
-│   ├── ROUND5_DESCRIPTION.md   # description
-│   ├── _source_code/           # analysis source code with output markdown file
-│   │   └── _analysis_img/      # png output images referenced in RESEARCH_CODE.md
-│   ├── _source_data/           # data set
-│   └── ...          
-└── README.md
-```
 
+Open `roundN/_source_code/research_code.ipynb` for the round you want. Start the kernel in `_source_code` so that `../_source_data` points to the matching CSVs. The notebooks preserve the original exploratory work and saved outputs. Results from stochastic cells can vary.
 
+To refresh the Markdown pages from saved notebook outputs, run `python tools/export_research.py`. To check them without writing, run `python tools/export_research.py --check`. The exporter uses the Python standard library and matches each embedded PNG to its file in `_analysis_img`.
 
-## Overview
-
-Rounds 1–2 were **qualifier rounds (Phase 1)** and do not count toward the final standings. Rounds 3–5 were the main competition.
-
-| Round | Theme | Methods |
-|-------|-------|---------|
-| Round 1 *(Qualifier)* | Market Making & Inventory Management | LOB analysis, linear trend fitting, tick distribution, toxic flow screening |
-| Round 2 *(Qualifier)* | Game Theory & Resource Allocation | Beta distribution modeling, marginal cost analysis, CVaR optimization |
-| Round 3 | Options Trading | Orc-Wing fitting, BSM IV extraction, gamma scalping, spread-cost analysis |
-| Round 4 | Trader Identity & Microstructure | Trader taxonomy, OU process, log-moneyness, simulated annealing |
-| Round 5 | Pairs Trading | OBI lead-lag analysis, cointegration testing, anchoring bias forensics |
+</details>
 
 ---
 
-## Key Research Themes
-
-**Bridging theory and market friction.**
-The core tension throughout this competition was reconciling mathematically rigorous frameworks — SABR, Orc-Wing, OU processes — with the realities of a simulated limit order book: spread costs, toxic order flow, and regime shifts that don't announce themselves. That gap is where most of the alpha was lost, and where most of the learning happened.
-
-**Diagnosing overfitting in real time.**
-Rounds 3 and 5 both involved strategies that looked strong in-sample and failed out-of-sample. Documenting the precise moment each broke down — and why — is the central purpose of this archive.
-
----
-
-## Post-Mortem: Where I Got It Wrong
-
-### Round 3–4 · The Cost of Delayed Structural Insight
-
-In Round 3, I committed significant effort to fitting the **Orc-Wing model** to the implied volatility surface and building a **gamma scalping** strategy around it. The IV surface was persistently upward-sloping as TTM decreased — a structural signal I noted but didn't immediately decode.
-
-It wasn't until Round 4 that I identified the mechanism: **volatility clustering**, visible through log-moneyness, was driving the short-dated IV premium. By then, the window for capturing that alpha in the options space had already closed.
-
-**What changed:** I now treat IV surface shape as a first-pass diagnostic before committing to any model family. Structural signals don't wait for theoretical confirmation.
-
----
-
-### Round 5 · Anchoring Bias and the Overfitting Trap
-
-The final round involved pairs trading. The competition organizers hinted at a **lead-lag relationship** between assets — and that hint became the problem.
-
-I spent the majority of my available research time attempting to capture this lag through cross-correlation modeling. Nothing produced a robust out-of-sample signal. Under time pressure, the team fell back on an ad-hoc Z-score combination that fit the in-sample P&L curve with no cointegration testing to back it.
-
-When the strategy hit the live environment, it collapsed. The drawdown affected both P&L and final standings.
-
-**What changed:** The failure reframed how I approach competition hints entirely. An organizer nudge is a hypothesis, not a fact — it still needs to survive rigorous OOS validation before deployment. Anchoring on the hint cost us the statistical discipline that should have been non-negotiable.
-
----
-
-## Concluding Framework
-
-This competition reinforced a single principle I now treat as foundational:
-
-> *A model that works beautifully in-sample will decay out-of-sample the moment statistical discipline is traded for a quick fix.*
-
-The Round 5 failure in particular shifted my research philosophy — from chasing alpha signals toward building **regime-adaptive risk guardrails** that hold even when the market structure stops cooperating.
-
-The scars are in the writeups. The framework they produced is what this archive is really about.
-
-## 📊 Jupyter Notebook Viewer Links
-
-GitHub often fails to render large Jupyter notebooks. If you want to view the full analysis including outputs and graphs, please use the Google Colab links below:
-
-**Round 1**
-- [research_code.ipynb](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round1/_source_code/research_code.ipynb)
-
-
-**Round 2**
-- [research_code.ipynb](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round2/_source_code/research_code.ipynb)
-
-**Round 3**
-- [research_code.ipynb](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round3/_source_code/research_code.ipynb)
-
-**Round 4**
-- [research_code.ipynb](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round4/_source_code/research_code.ipynb)
-
-**Round 5**
-- [research_code.ipynb](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round5/_source_code/research_code.ipynb)
-
----
-
-## Contents
-
-- [Round 1: Market Making & Inventory Management](./round1/ROUND1_DESCRIPTION.md)
-- [Round 2: Game Theory & Resource Allocation](./round2/ROUND2_DESCRIPTION.md)
-- [Round 3: Options Volatility Modeling & Market Making](./round3/ROUND3_DESCRIPTION.md)
-- [Round 4: Trader Identity & Microstructure Analysis](./round4/ROUND4_DESCRIPTION.md)
-- [Round 5: Pairs Trading Post-Mortem & Overfitting Analysis](./round5/ROUND5_DESCRIPTION.md)
+This archive covers my own experiments, derivations and simulations. Team submissions and shared production code are outside its scope. The ranking above is a peak through Round 4.

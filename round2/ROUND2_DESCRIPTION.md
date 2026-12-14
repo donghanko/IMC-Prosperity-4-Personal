@@ -1,8 +1,12 @@
 # Round 2: Market Access Bidding & Resource Allocation Optimization
 
+[All rounds](../README.md) · [Analysis](_source_code/RESEARCH_CODE.md) · [Notebook](_source_code/research_code.ipynb) · [Colab](https://colab.research.google.com/github/donghanko/IMC-Prosperity-4-Personal/blob/main/round2/_source_code/research_code.ipynb) · [CSV data](_source_data/)
+
+[What was the extra quote access worth?](#optimal-bid-derivation) · [The cost of a higher bid](#game-theoretic-framing) · [How much to spend on Speed](#sensitivity-analysis--optimization) · [Key takeaways](#key-takeaways)
+
 > **Theme:** *"Limited Market Access"* (Algorithmic) · *"Invest & Expand"* (Manual)
-> **Algorithmic:** Bid for 25% additional order book quote access via a one-time Market Access Fee (MAF)
-> **Manual:** Allocate a 50,000 XIRECS budget across Research, Scale, and Speed to maximize P&L
+>> **Algorithmic:** Bid for 25% additional order book quote access via a one-time Market Access Fee (MAF)
+>> **Manual:** Allocate a 50,000 XIRECS budget across Research, Scale, and Speed to maximize P&L
 
 ---
 
@@ -89,12 +93,10 @@ $$
 
 Parameters were set to reflect moderate concentration in the low-to-mid range, with a long right tail for aggressive Speed investors. Estimated parameters ($\alpha=2.0, \beta=5$) were used as a starting point and stress-tested across a parameter grid.
 
-<p align="center">
-  <figure align="center">
-    <img src="./_img/beta.png" width="120%">
-    <figcaption><small><i>Figure 1: Beta Distribution.</i></small></figcaption>
-  </figure>
-</p>
+![Beta distribution used to model spending on Speed.](./_img/beta.png)
+
+*Beta distribution used to model spending on Speed.*
+
 ### Sensitivity Analysis & Optimization
 
 With Speed distribution modeled, P&L was optimized over budget allocations $(x_R, x_S, x_{Sp})$ subject to $x_R + x_S + x_{Sp} = 50{,}000$.
@@ -145,5 +147,4 @@ This is a concrete example of **prior misspecification**: the model captured the
 
 ---
 
-*[← Round 1: Alpha Generation & Market Making](../round1/ROUND1_DESCRIPTION.md)*
-*[Round 3: Options Volatility Modeling & Market Making →](../round3/ROUND3_DESCRIPTION.md)*
+[← Round 1](../round1/ROUND1_DESCRIPTION.md) · [All rounds](../README.md) · [Round 2 index](README.md) · [Round 3 →](../round3/ROUND3_DESCRIPTION.md)
